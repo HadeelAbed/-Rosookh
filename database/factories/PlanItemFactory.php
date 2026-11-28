@@ -27,7 +27,8 @@ class PlanItemFactory extends Factory
             'target_date' => now()->addDays(fake()->numberBetween(0, 30))->toDateString(),
             // فريد داخل الخطة (قيد unique على plan_id + order_index)
             'order_index' => fake()->unique()->numberBetween(1, 999999),
-            'status' => fake()->randomElement(['pending', 'in_progress', 'done', 'needs_review']),
+            // افتراضي حتمي: بند لم يبدأ بعد (استخدم pending()/done() للحالات الأخرى)
+            'status' => 'pending',
             'completed_at' => fake()->optional()->dateTimeBetween('-30 days', 'now'),
             'session_id' => null,
         ];

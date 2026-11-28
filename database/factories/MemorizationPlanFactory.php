@@ -18,7 +18,8 @@ class MemorizationPlanFactory extends Factory
             'user_id' => null, // Set in tests
             'name' => 'خطة '.fake()->words(3, true),
             'description' => fake()->optional()->sentence(),
-            'type' => fake()->randomElement(['surah', 'juz', 'page_range', 'custom']),
+            // افتراضي حتمي: خطة سورة نشطة — الاختبارات تحتاج حالة معروفة
+            'type' => 'surah',
             'target_surah_id' => $surah?->id,
             'target_juz' => fake()->numberBetween(1, 30),
             'start_page' => fake()->numberBetween(1, 604),
@@ -30,7 +31,7 @@ class MemorizationPlanFactory extends Factory
             'start_date' => now()->subDays(fake()->numberBetween(0, 30))->toDateString(),
             'target_end_date' => now()->addDays(fake()->numberBetween(30, 365))->toDateString(),
             'actual_end_date' => null,
-            'status' => fake()->randomElement(['active', 'paused', 'completed', 'abandoned']),
+            'status' => 'active',
             'settings' => [],
         ];
     }

@@ -575,10 +575,10 @@ Route::middleware('auth')->prefix('api')->group(function () {
 });
 
 Route::middleware('throttle:60,1')->prefix('api/quran')->name('api.quran.')->group(function () {
-    Route::get('surahs', fn () => Surah::orderBy('number')->get(['id', 'number', 'name_ar', 'name_en', 'ayah_count', 'page_start', 'page_end', 'juz_start', 'juz_end']));
+    Route::get('surahs', fn () => Surah::orderBy('number')->get(['id', 'number', 'name_ar', 'name_en', 'ayah_count', 'page_start', 'page_end', 'juz_start', 'juz_end']))->name('surahs');
     Route::get('surah/{surah:number}', function (Surah $surah) {
         return $surah->load('ayahs', 'audioFiles.recitation');
-    });
+    })->name('surah');
     Route::get('surah/{surah:number}/audio', function (Surah $surah) {
         // Return audio files grouped by recitation for full surah playback
         $audioFiles = AudioFile::where('surah_id', $surah->id)
@@ -593,11 +593,11 @@ Route::middleware('throttle:60,1')->prefix('api/quran')->name('api.quran.')->gro
             });
 
         return $audioFiles;
-    });
-    Route::get('ayah/{ayah}', fn (Ayah $ayah) => $ayah->load('surah', 'audioFiles.recitation'));
-    Route::get('juz/{juz}', fn ($juz) => Ayah::where('juz_number', $juz)->with('surah')->get());
-    Route::get('page/{page}', fn ($page) => Ayah::where('page_number', $page)->with('surah')->get());
-    Route::get('recitations', fn () => Recitation::active()->get());
+    })->name('surah.audio');
+    Route::get('ayah/{ayah}', fn (Ayah $ayah) => $ayah->load('surah', 'audioFiles.recitation'))->name('ayah');
+    Route::get('juz/{juz}', fn ($juz) => Ayah::where('juz_number', $juz)->with('surah')->get())->name('juz');
+    Route::get('page/{page}', fn ($page) => Ayah::where('page_number', $page)->with('surah')->get())->name('page');
+    Route::get('recitations', fn () => Recitation::active()->get())->name('recitations');
     Route::get('audio/{ayah}/{recitation?}', function (Ayah $ayah, $recitation = null) {
         // تلاوة غير معروفة (أو قيمة قديمة محفوظة) ترجع للتلاوة الافتراضية بدل الرد فارغاً
         $recitationModel = $recitation
@@ -616,5 +616,5 @@ Route::middleware('throttle:60,1')->prefix('api/quran')->name('api.quran.')->gro
         }
 
         return $audio;
-    });
+    })->name('audio');
 });
