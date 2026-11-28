@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+
+class PasswordController extends Controller
+{
+    /**
+     * تغيير كلمة المرور للمستخدم المسجّل بعد التحقق من كلمته الحالية.
+     */
+    public function update(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'string', 'current_password'],
+            'password' => ['required', 'confirmed', Password::defaults()],
+        ], [], [
+            'current_password' => 'كلمة المرور الحالية',
+            'password' => 'كلمة المرور الجديدة',
+        ]);
+
+        $request->user()->update([
+            'password' => Hash::make($data['password']),
+        ]);
+
+        $request->session()->regenerate();
+
+        return back()->with('success', 'تم تحديث كلمة المرور بنجاح.');
+    }
+}

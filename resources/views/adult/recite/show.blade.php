@@ -1,0 +1,917 @@
+<x-layouts.adult>
+    <style>
+        .recite-word { display: inline-block; padding: 0 .18rem; border-radius: .4rem; transition: filter .25s ease, opacity .25s ease, color .25s ease, background-color .25s ease; }
+        .recite-word.is-hidden { filter: blur(7px); opacity: .3; user-select: none; }
+        .recite-word.is-ok { color: var(--color-rosookh-leaf, #a8c686); }
+        .recite-word.is-bad { color: #fff; background-color: rgba(217, 106, 106, .35); animation: recite-word-shake .35s ease; }
+        @keyframes recite-word-shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            75% { transform: translateX(3px); }
+        }
+    </style>
+
+    <div class="space-y-6">
+        <!-- Header -->
+        <div class="card p-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="font-heading text-2xl text-rosookh-text">التسميع الذاتي</h1>
+                    <p class="text-rosookh-textMuted">اضغط المايك وسمّع بصوتك — الكلمات التي تقولها تظهر فوراً، وما سمّعته يبقى محفوظاً حتى عند رجوعك</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="px-3 py-1 bg-rosookh-secondary/50 text-rosookh-text rounded-full text-sm font-medium">
+                        {{ $ayahs->count() }} آية
+                    </span>
+                    <select id="reciter-select" class="input w-auto">
+                        @foreach ($recitations as $recitation)
+                            <option value="{{ $recitation->slug }}" {{ $recitation->is_default ? 'selected' : '' }}>
+                                {{ $recitation->name_ar }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <!-- Progress -->
+            <div class="mb-4">
+                <div class="flex justify-between text-sm text-rosookh-textMuted mb-1">
+                    <span>التقدم</span>
+                    <span id="progress-text">1 من {{ $ayahs->count() }}</span>
+                </div>
+                <div class="w-full h-2 bg-rosookh-border rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-rosookh-primary rounded-full transition-all duration-300" style="width: {{ 100 / $ayahs->count() }}%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ayah Cards -->
+        <div class="card overflow-hidden">
+            <div class="divide-y divide-rosookh-border/50" id="recite-container">
+                @foreach ($ayahs as $index => $ayah)
+                    <article class="recite-ayah p-6 {{ $index === 0 ? '' : 'hidden' }}"
+                             data-index="{{ $index }}"
+                             data-ayah-id="{{ $ayah->id }}"
+                             data-ayah-number="{{ $ayah->number_in_surah }}">
+                        <!-- Ayah Header -->
+                        <div class="flex items-center justify-between mb-6">
+                            <div class="flex items-center gap-3">
+                                <span class="w-10 h-10 rounded-lg bg-rosookh-primary/10 flex items-center justify-center text-rosookh-primary font-bold">
+                                    {{ $ayah->number_in_surah }}
+                                </span>
+                                <div>
+                                    <p class="font-medium text-rosookh-text">{{ $surah->name_ar }}</p>
+                                    <p class="text-sm text-rosookh-textMuted">صفحة {{ $ayah->page_number }} • جزء {{ $ayah->juz_number }}</p>
+                                </div>
+                            </div>
+                            @if ($ayah->sajdah)
+                                <span class="px-3 py-1 bg-rosookh-leaf/10 text-rosookh-leaf rounded-full text-sm font-medium">سجدة</span>
+                            @endif
+                        </div>
+
+                        <!-- Hidden Text Area -->
+                        <div class="mb-6">
+                            <label class="block text-sm text-rosookh-textMuted mb-2">النص المخفي (اضغط للكشف)</label>
+                            <div id="hidden-text-{{ $index }}" class="quran-text-large text-center p-8 bg-rosookh-secondary/30 rounded-xl cursor-pointer transition-all duration-200 hover:bg-rosookh-secondary/50 relative overflow-hidden"
+                                 data-ayah-text="{{ $ayah->text_uthmani }}"
+                                 data-revealed="false">
+                                <div class="hidden-text-overlay absolute inset-0 bg-rosookh-secondary/30 flex items-center justify-center">
+                                    <div class="flex flex-col items-center gap-3 text-rosookh-textMuted">
+                                        <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                        <span class="text-lg font-medium">اضغط لإظهار الآية</span>
+                                        <span class="text-sm">(أو اضغط مساحة)</span>
+                                    </div>
+                                </div>
+                                <div class="actual-text hidden" dir="rtl">
+                                    @foreach (preg_split('/\s+/u', trim($ayah->text_uthmani)) as $word)
+                                        <span class="recite-word is-hidden">{{ $word }}</span>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Audio Player -->
+                        <div class="flex items-center justify-center gap-4 mb-6">
+                            <button class="recite-play-btn p-3 rounded-full bg-rosookh-primary text-rosookh-ink hover:bg-rosookh-primary/90 transition-colors shadow-lg"
+                                    data-ayah-id="{{ $ayah->id }}"
+                                    aria-label="استمع للآية">
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                            </button>
+                            <button class="recite-mic-btn p-3 rounded-full bg-rosookh-blush/15 text-rosookh-blush hover:bg-rosookh-blush/20 transition-colors"
+                                    data-ayah-index="{{ $index }}"
+                                    title="سمّع بصوتك — يظهر ما تقوله"
+                                    aria-label="تسميع الآية بالميكروفون">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
+                                <span class="sr-only">سمّع بصوتك</span>
+                            </button>
+                        </div>
+
+                        <p class="recite-heard text-center text-sm text-rosookh-textMuted min-h-[1.5rem] mb-4" data-index="{{ $index }}"></p>
+
+                        <!-- Self-Assessment -->
+                        <div class="pt-4 border-t border-rosookh-border/50">
+                            <p class="text-sm text-rosookh-textMuted mb-3">كيف كان أداؤك؟</p>
+                            <div class="flex gap-3">
+                                <button class="recite-rating-btn flex-1 py-3 rounded-xl border-2 border-rosookh-leaf/30 text-rosookh-leaf hover:bg-rosookh-leaf/10 transition-all font-medium"
+                                        data-rating="perfect"
+                                        data-ayah-index="{{ $index }}">
+                                    <div class="flex flex-col items-center gap-1">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                        <span>ممتاز</span>
+                                        <span class="text-xs">بدون أخطاء</span>
+                                    </div>
+                                </button>
+                                <button class="recite-rating-btn flex-1 py-3 rounded-xl border-2 border-rosookh-primary/35 text-rosookh-primary hover:bg-rosookh-primary/10 transition-all font-medium"
+                                        data-rating="good"
+                                        data-ayah-index="{{ $index }}">
+                                    <div class="flex flex-col items-center gap-1">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                                        <span>جيد</span>
+                                        <span class="text-xs">خطأ بسيط</span>
+                                    </div>
+                                </button>
+                                <button class="recite-rating-btn flex-1 py-3 rounded-xl border-2 border-rosookh-blush/40 text-rosookh-blush hover:bg-rosookh-blush/10 transition-all font-medium"
+                                        data-rating="needs_work"
+                                        data-ayah-index="{{ $index }}">
+                                    <div class="flex flex-col items-center gap-1">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                        <span>يحتاج عمل</span>
+                                        <span class="text-xs">عدة أخطاء</span>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Navigation -->
+                        <div class="flex justify-between mt-6 pt-4 border-t border-rosookh-border/50">
+                            <button class="recite-prev-btn btn-secondary {{ $index === 0 ? 'hidden' : '' }}"
+                                    data-index="{{ $index - 1 }}">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                                السابقة
+                            </button>
+                            <div class="text-sm text-rosookh-textMuted">
+                                آية {{ $index + 1 }} من {{ $ayahs->count() }}
+                            </div>
+                            @if ($index === $ayahs->count() - 1)
+                                <button class="recite-finish-btn btn-primary">
+                                    إنهاء التسميع
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                </button>
+                            @else
+                                <button class="recite-next-btn btn-primary" data-index="{{ $index + 1 }}">
+                                    التالية
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                </button>
+                            @endif
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+        </div>
+
+        <!-- Completion Summary -->
+        <div id="recite-complete" class="hidden card p-8 text-center">
+            <svg class="w-20 h-20 mx-auto text-rosookh-primary mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <h2 class="font-heading text-2xl text-rosookh-text mb-2">أتممت خطة اليوم!</h2>
+            <p id="completion-message" class="text-rosookh-text mb-3"></p>
+            <p id="completion-review" class="text-sm text-rosookh-blush mb-3 hidden"></p>
+            <p class="text-rosookh-textMuted mb-6">
+                ممتاز: <span id="perfect-count" class="font-bold text-rosookh-leaf">0</span> |
+                جيد: <span id="good-count" class="font-bold text-rosookh-primary">0</span> |
+                يحتاج عمل: <span id="needs-work-count" class="font-bold text-rosookh-blush">0</span>
+            </p>
+            <div class="flex justify-center gap-3">
+                <button id="save-session" class="btn-primary">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                    حفظ الجلسة
+                </button>
+                <button id="back-to-ayahs" type="button" class="btn-outline">العودة للآيات وتعديل التقييم</button>
+                <a href="{{ route('adult.dashboard') }}" class="btn-outline">العودة للرئيسية</a>
+            </div>
+        </div>
+    </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const slides = document.querySelectorAll('.recite-ayah');
+    const totalSlides = slides.length;
+    let currentSlide = 0;
+    const ratings = {}; // index -> {rating, revealed}
+
+    const audio = new Audio();
+
+    // تحميل صوت الآية الأولى مسبقاً حتى يكون أول ضغط فورياً
+    (() => {
+        const first = document.querySelector('[data-ayah-id]');
+        if (!first) return;
+        const reciterEl = document.getElementById('reciter-select');
+        const reciter = reciterEl ? reciterEl.value : '';
+        fetch(`/api/quran/audio/${first.dataset.ayahId}${reciter ? '/' + reciter : ''}`)
+            .then(res => (res.ok ? res.json() : null))
+            .then(data => {
+                const url = data?.file_path || data?.url;
+                if (!url) return;
+                const pre = new Audio();
+                pre.preload = 'auto';
+                pre.src = url;
+                pre.load();
+            })
+            .catch(() => {});
+    })();
+
+    // DOM
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    const completeDiv = document.getElementById('recite-complete');
+
+    // جلسة التسميع: تُنشأ عند فتح الصفحة وتُحفظ نتائجها عند الضغط على «حفظ الجلسة»
+    const csrf = document.querySelector('meta[name="csrf-token"]').content;
+    let reciteSessionId = null;
+
+    function startReciteSession() {
+        if (reciteSessionId) return Promise.resolve(reciteSessionId);
+
+        return fetch('/api/recite/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify({
+                surah_id: {{ $surah->id }},
+                ayah_start: {{ $ayahs->first()->number_in_surah ?? 1 }},
+                ayah_end: {{ $ayahs->last()->number_in_surah ?? 1 }}
+            })
+        })
+            .then(r => r.json())
+            .then(data => { reciteSessionId = data?.session?.id ?? null; return reciteSessionId; })
+            .catch(err => { console.error('Recite session error:', err); return null; });
+    }
+
+    startReciteSession();
+
+    function updateProgress() {
+        progressBar.style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
+        progressText.textContent = `${currentSlide + 1} من ${totalSlides}`;
+
+        slides.forEach((slide, i) => {
+            slide.classList.toggle('hidden', i !== currentSlide);
+        });
+
+        // Update nav buttons
+        document.querySelectorAll('.recite-prev-btn').forEach(btn => {
+            btn.classList.toggle('hidden', parseInt(btn.dataset.index) < 0);
+        });
+        document.querySelectorAll('.recite-next-btn').forEach(btn => {
+            btn.classList.toggle('hidden', parseInt(btn.dataset.index) >= totalSlides);
+        });
+    }
+
+    // Reveal hidden text
+    document.querySelectorAll('[data-revealed]').forEach(el => {
+        el.addEventListener('click', () => {
+            if (el.dataset.revealed === 'false') {
+                el.dataset.revealed = 'true';
+                el.querySelector('.hidden-text-overlay').classList.add('hidden');
+                el.querySelector('.actual-text').classList.remove('hidden');
+                el.classList.remove('bg-rosookh-secondary/30', 'hover:bg-rosookh-secondary/50');
+                el.classList.add('card', 'border', 'border-rosookh-border');
+            }
+        });
+    });
+
+    // Keyboard: Space to reveal
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && e.target === document.body) {
+            e.preventDefault();
+            const current = slides[currentSlide];
+            const hiddenEl = current.querySelector('[data-revealed]');
+            if (hiddenEl && hiddenEl.dataset.revealed === 'false') {
+                hiddenEl.click();
+            }
+        }
+    });
+
+    // Navigation
+    document.querySelectorAll('.recite-next-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            stopMic();
+            if (currentSlide < totalSlides - 1) {
+                currentSlide = parseInt(btn.dataset.index);
+                updateProgress();
+            } else {
+                showComplete();
+            }
+        });
+    });
+
+    document.querySelectorAll('.recite-prev-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            stopMic();
+            if (currentSlide > 0) {
+                currentSlide = parseInt(btn.dataset.index);
+                updateProgress();
+            }
+        });
+    });
+
+    // إنهاء التسميع: يعرض ملخص خطة اليوم حسب تقييمك لكل آية
+    document.querySelectorAll('.recite-finish-btn').forEach(btn => {
+        btn.addEventListener('click', () => showComplete());
+    });
+
+    // Keyboard nav
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+            if (currentSlide < totalSlides - 1) {
+                stopMic();
+                currentSlide++;
+                updateProgress();
+            } else {
+                showComplete();
+            }
+        }
+        if (e.key === 'ArrowLeft' && currentSlide > 0) {
+            stopMic();
+            currentSlide--;
+            updateProgress();
+        }
+    });
+
+    // Play audio — الضغط مرة ثانية على نفس الآية يوقف الصوت
+    const PLAY_ICON = '<svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+    const STOP_ICON = '<svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg>';
+    let playingBtn = null;
+
+    function resetPlayingBtn() {
+        if (playingBtn) {
+            playingBtn.innerHTML = PLAY_ICON;
+            playingBtn.setAttribute('aria-label', 'استمع للآية');
+            playingBtn = null;
+        }
+    }
+
+    audio.addEventListener('ended', resetPlayingBtn);
+    audio.addEventListener('pause', () => {
+        // قد يصل حدث الإيقاف متأخراً بعد بدء آية جديدة — لا نمسح زرها حينها
+        if (audio.paused) resetPlayingBtn();
+    });
+
+    document.querySelectorAll('.recite-play-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (playingBtn === btn && !audio.paused) {
+                audio.pause();
+                audio.currentTime = 0;
+                resetPlayingBtn();
+                return;
+            }
+
+            const ayahId = btn.dataset.ayahId;
+            const reciter = document.getElementById('reciter-select').value;
+
+            try {
+                const response = await fetch(`/api/quran/audio/${ayahId}/${reciter}`);
+                const data = await response.json();
+                if (data?.file_path) {
+                    resetPlayingBtn();
+                    audio.src = data.file_path;
+                    await audio.play();
+                    btn.innerHTML = STOP_ICON;
+                    btn.setAttribute('aria-label', 'إيقاف الآية');
+                    playingBtn = btn;
+                }
+            } catch (err) {
+                console.error('Audio error:', err);
+            }
+        });
+    });
+
+    // Rating buttons
+    document.querySelectorAll('.recite-rating-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const index = parseInt(btn.dataset.ayahIndex);
+            const rating = btn.dataset.rating;
+
+            ratings[index] = rating;
+
+            // Visual feedback
+            document.querySelectorAll(`.recite-rating-btn[data-ayah-index="${index}"]`).forEach(b => {
+                b.classList.remove('border-2', 'ring-2', 'ring-offset-2');
+                b.classList.add('opacity-50');
+            });
+            btn.classList.remove('opacity-50');
+            btn.classList.add('border-2', 'ring-2', 'ring-offset-2');
+            if (rating === 'perfect') btn.classList.add('ring-rosookh-leaf');
+            if (rating === 'good') btn.classList.add('ring-rosookh-primary');
+            if (rating === 'needs_work') btn.classList.add('ring-rosookh-blush');
+
+            checkComplete();
+        });
+    });
+
+    // ===== التسميع الصوتي: يظهر ما تقوله كلمة كلمة =====
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const DISCONNECTED = ['الم', 'المص', 'المر', 'كهيعص', 'طه', 'طسم', 'طس', 'يس', 'ص', 'حم', 'عسق', 'حمعسق', 'ق', 'ن'];
+
+    const slideWords = [];
+    const mistakesBySlide = {};
+
+    slides.forEach((slide, index) => {
+        const list = [];
+
+        slide.querySelectorAll('.recite-word').forEach(span => {
+            const norm = normalizeArabic(span.textContent);
+
+            if (norm && !DISCONNECTED.includes(norm)) {
+                list.push({ span, norm });
+            } else {
+                span.classList.remove('is-hidden');
+                span.classList.add('is-ok');
+            }
+        });
+
+        slideWords[index] = list;
+    });
+
+    let listening = false;
+    let recognition = null;
+    let activeMicIndex = null;
+    let pointer = 0;
+    let attempts = 0;
+    let interimConsumed = new Map();
+
+    const STORAGE_KEY = 'rosookh.recite.{{ $planItem?->id ?? 's'.$surah->id }}';
+    let savedRevealed = {};
+
+    function loadSaved() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const saved = raw ? JSON.parse(raw) : null;
+            savedRevealed = saved?.revealed && typeof saved.revealed === 'object' ? saved.revealed : {};
+        } catch (error) {
+            savedRevealed = {};
+        }
+    }
+
+    function saveSaved() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ revealed: savedRevealed, at: Date.now() }));
+        } catch (error) {
+            // تجاهل
+        }
+    }
+
+    function rememberReveal(index) {
+        const list = slideWords[index] || [];
+        let count = 0;
+
+        list.forEach(word => {
+            if (word.span.classList.contains('is-ok')) count++;
+        });
+
+        if (count > Number(savedRevealed[index] || 0)) {
+            savedRevealed[index] = count;
+            saveSaved();
+        }
+    }
+
+    function applySavedReveals() {
+        Object.keys(savedRevealed).forEach(key => {
+            const index = Number(key);
+            const list = slideWords[index] || [];
+            const count = Math.min(Number(savedRevealed[key]) || 0, list.length);
+
+            if (!slides[index] || count <= 0) return;
+
+            revealAyahText(index);
+
+            for (let i = 0; i < count; i++) {
+                list[i].span.classList.remove('is-hidden', 'is-bad');
+                list[i].span.classList.add('is-ok');
+            }
+        });
+    }
+
+    function normalizeArabic(input) {
+        return (input || '')
+            .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+            .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
+            .replace(/\u0649/g, '\u064A')
+            .replace(/\u0629/g, '\u0647')
+            .replace(/\u0624/g, '\u0648')
+            .replace(/\u0626/g, '\u064A')
+            .replace(/\u0621/g, '')
+            .replace(/[^\u0621-\u064A\s]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function levenshtein(a, b) {
+        const m = a.length;
+        const n = b.length;
+        if (!m) return n;
+        if (!n) return m;
+
+        let previous = Array.from({ length: n + 1 }, (_, i) => i);
+
+        for (let i = 1; i <= m; i++) {
+            const current = [i];
+            for (let j = 1; j <= n; j++) {
+                current[j] = Math.min(
+                    previous[j] + 1,
+                    current[j - 1] + 1,
+                    previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+                );
+            }
+            previous = current;
+        }
+
+        return previous[n];
+    }
+
+    function isMatch(heard, expected) {
+        if (!heard || !expected) return false;
+        if (heard === expected) return true;
+        if (expected.length < 3) return false;
+        const allowed = expected.length >= 6 ? 2 : 1;
+
+        return levenshtein(heard, expected) <= allowed;
+    }
+
+    function heardEl(index) {
+        return document.querySelector(`.recite-heard[data-index="${index}"]`);
+    }
+
+    function revealAyahText(index) {
+        const slide = slides[index];
+        if (!slide) return;
+
+        const box = slide.querySelector('[data-revealed]');
+        if (box) {
+            box.dataset.revealed = 'true';
+            box.classList.remove('bg-rosookh-secondary/30', 'hover:bg-rosookh-secondary/50');
+        }
+        box?.querySelector('.hidden-text-overlay')?.classList.add('hidden');
+        slide.querySelector('.actual-text')?.classList.remove('hidden');
+    }
+
+    function setMicButtonState(index, active) {
+        const btn = slides[index]?.querySelector('.recite-mic-btn');
+        if (!btn) return;
+
+        btn.classList.toggle('bg-rosookh-blush', active);
+        btn.classList.toggle('text-rosookh-ink', active);
+        btn.classList.toggle('bg-rosookh-blush/15', !active);
+        btn.classList.toggle('text-rosookh-blush', !active);
+    }
+
+    function completeAyah(index) {
+        const slide = slides[index];
+        const list = slideWords[index] || [];
+        const heard = heardEl(index);
+
+        list.forEach(word => {
+            word.span.classList.remove('is-hidden', 'is-bad');
+            word.span.classList.add('is-ok');
+        });
+
+        savedRevealed[index] = list.length;
+        saveSaved();
+
+        if (heard) {
+            heard.textContent = 'ما شاء الله! أتممت الآية — انتقل للآية التالية أو أعدها.';
+            heard.classList.remove('text-rosookh-textMuted');
+            heard.classList.add('text-rosookh-leaf');
+        }
+
+        const rating = (mistakesBySlide[index] || 0) === 0 ? 'perfect' : 'good';
+        slide?.querySelector(`.recite-rating-btn[data-rating="${rating}"]`)?.click();
+
+        stopMic(false);
+    }
+
+    function consumeWords(heardWords) {
+        let processed = 0;
+        const index = activeMicIndex;
+        const list = slideWords[index] || [];
+
+        for (const word of heardWords) {
+            processed++;
+
+            if (!listening || index === null) break;
+            if (pointer >= list.length) break;
+
+            const current = list[pointer];
+
+            if (isMatch(word, current.norm)) {
+                current.span.classList.remove('is-hidden', 'is-bad');
+                current.span.classList.add('is-ok');
+                pointer++;
+                attempts = 0;
+                rememberReveal(index);
+            } else if (pointer > 0 && isMatch(word, list[pointer - 1].norm)) {
+                // تكرار للكلمة السابقة — نتجاهله
+                continue;
+            } else {
+                attempts++;
+                mistakesBySlide[activeMicIndex] = (mistakesBySlide[activeMicIndex] || 0) + 1;
+                current.span.classList.remove('is-hidden');
+                current.span.classList.add('is-bad');
+
+                const el = current.span;
+                setTimeout(() => {
+                    if (list[pointer] === current) {
+                        el.classList.remove('is-bad');
+                        el.classList.add('is-hidden');
+                    }
+                }, 1500);
+
+                if (attempts >= 2) {
+                    const heard = heardEl(activeMicIndex);
+                    if (heard) {
+                        heard.textContent = `الكلمة المطلوبة: «${el.textContent}» — أعدها وأكمل.`;
+                        heard.classList.add('text-rosookh-primary');
+                    }
+                }
+            }
+
+            if (pointer >= list.length) {
+                completeAyah(index);
+                break;
+            }
+        }
+
+        return processed;
+    }
+
+    function consumeTranscript(text) {
+        return consumeWords(normalizeArabic(text).split(' ').filter(Boolean));
+    }
+
+    function startMic(index) {
+        if (!SR) {
+            alert('التسميع الصوتي يحتاج متصفح Chrome (أو Edge) مع اتصال بالإنترنت. يمكنك كشف النص والتقييم يدوياً.');
+            return;
+        }
+
+        stopMic();
+
+        activeMicIndex = index;
+        attempts = 0;
+        mistakesBySlide[index] = 0;
+        interimConsumed = new Map();
+
+        audio.pause();
+        revealAyahText(index);
+
+        const list = slideWords[index] || [];
+        const resumeFrom = Math.min(Number(savedRevealed[index] || 0), list.length);
+        pointer = resumeFrom;
+
+        list.forEach((word, i) => {
+            word.span.classList.remove('is-bad');
+
+            if (i < resumeFrom) {
+                word.span.classList.remove('is-hidden');
+                word.span.classList.add('is-ok');
+            } else {
+                word.span.classList.add('is-hidden');
+            }
+        });
+
+        const heard = heardEl(index);
+        if (heard) {
+            heard.textContent = resumeFrom > 0
+                ? 'أنا أسمعك… كمّل من الكلمة التي توقفت عندها (ما سمّعته سابقاً ظاهر)'
+                : 'أنا أسمعك… اتلُ الآية بصوت واضح';
+            heard.classList.remove('text-rosookh-leaf', 'text-rosookh-primary');
+            heard.classList.add('text-rosookh-textMuted');
+        }
+
+        setMicButtonState(index, true);
+
+        listening = true;
+        recognition = new SR();
+        recognition.lang = 'ar-SA';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        recognition.onresult = (event) => {
+            let interim = '';
+
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const result = event.results[i];
+                const transcript = result[0].transcript;
+                const heardWords = normalizeArabic(transcript).split(' ').filter(Boolean);
+                const already = interimConsumed.get(i) || 0;
+
+                // المطابقة تجري على النتائج المؤقتة أيضاً لتظهر الكلمة لحظة نطقها
+                if (listening && heardWords.length > already) {
+                    const processed = consumeWords(heardWords.slice(already));
+                    interimConsumed.set(i, already + processed);
+                }
+
+                if (result.isFinal) {
+                    interimConsumed.delete(i);
+                } else {
+                    interim += transcript + ' ';
+                }
+            }
+
+            if (interim.trim() && listening) {
+                const line = heardEl(activeMicIndex);
+                if (line) line.textContent = 'سمعت: ' + interim.trim();
+            }
+        };
+
+        recognition.onerror = (event) => {
+            if (event.error === 'no-speech' || event.error === 'aborted') return;
+
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                const line = heardEl(activeMicIndex);
+                if (line) line.textContent = 'لم يُسمح بالوصول إلى الميكروفون — اسمح به من أيقونة القفل في المتصفح.';
+                stopMic(false);
+            } else if (event.error === 'network') {
+                const line = heardEl(activeMicIndex);
+                if (line) line.textContent = 'خدمة التعرف على الصوت غير متاحة — تأكد من الإنترنت واستخدم Chrome.';
+                stopMic(false);
+            }
+        };
+
+        recognition.onend = () => {
+            if (listening) {
+                try {
+                    recognition.start();
+                } catch (error) {
+                    listening = false;
+                }
+            }
+        };
+
+        try {
+            recognition.start();
+        } catch (error) {
+            listening = false;
+            setMicButtonState(index, false);
+        }
+    }
+
+    function stopMic(resetLine = true) {
+        listening = false;
+
+        if (recognition) {
+            try {
+                recognition.onend = null;
+                recognition.stop();
+                recognition.abort();
+            } catch (error) {
+                // تجاهل
+            }
+            recognition = null;
+        }
+
+        if (activeMicIndex !== null) {
+            const list = slideWords[activeMicIndex] || [];
+
+            // عند الإيقاف يرجع النص ظاهراً كاملاً حتى لا يبقى مضبباً
+            list.forEach(word => word.span.classList.remove('is-hidden'));
+
+            setMicButtonState(activeMicIndex, false);
+
+            if (resetLine) {
+                const line = heardEl(activeMicIndex);
+                if (line && pointer > 0) {
+                    line.textContent = 'توقفنا — ما قلته بقي ظاهراً، اضغط المايك للمتابعة.';
+                    line.classList.remove('text-rosookh-leaf', 'text-rosookh-primary');
+                    line.classList.add('text-rosookh-textMuted');
+                }
+            }
+
+            activeMicIndex = null;
+        }
+    }
+
+    loadSaved();
+    applySavedReveals();
+
+    document.querySelectorAll('.recite-mic-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const index = parseInt(btn.dataset.ayahIndex);
+
+            if (listening && activeMicIndex === index) {
+                stopMic();
+                return;
+            }
+
+            startMic(index);
+        });
+    });
+
+    // Save session
+    document.getElementById('save-session').addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+
+        const sessionId = await startReciteSession();
+        const payload = {
+            session_id: sessionId,
+            ratings: Object.entries(ratings).map(([index, rating]) => ({
+                ayah_id: parseInt(slides[index].dataset.ayahId),
+                rating: rating,
+                revealed: slides[index].querySelector('[data-revealed]')?.dataset.revealed === 'true'
+            }))
+        };
+
+        try {
+            const response = await fetch('/api/recite/complete', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                window.location.href = '{{ route('adult.dashboard') }}';
+            } else {
+                button.disabled = false;
+                alert('تعذر حفظ الجلسة، حاول مرة أخرى.');
+            }
+        } catch (err) {
+            button.disabled = false;
+            console.error('Save error:', err);
+        }
+    });
+
+    // الرجوع من الملخص إلى الآيات لتعديل التقييم
+    document.getElementById('back-to-ayahs')?.addEventListener('click', () => {
+        completeDiv.classList.add('hidden');
+        document.getElementById('recite-container')?.classList.remove('hidden');
+        updateProgress();
+    });
+
+    function toArabicDigits(value) {
+        return String(value).replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[digit]);
+    }
+
+    function showComplete() {
+        stopMic(false);
+
+        const perfect = Object.values(ratings).filter(r => r === 'perfect').length;
+        const good = Object.values(ratings).filter(r => r === 'good').length;
+        const needsWork = Object.values(ratings).filter(r => r === 'needs_work').length;
+        const rated = perfect + good + needsWork;
+
+        document.getElementById('perfect-count').textContent = perfect;
+        document.getElementById('good-count').textContent = good;
+        document.getElementById('needs-work-count').textContent = needsWork;
+
+        // رسالة حسب نتيجة التسميع
+        const messageEl = document.getElementById('completion-message');
+        const reviewEl = document.getElementById('completion-review');
+
+        if (rated === 0) {
+            messageEl.textContent = 'أنهيت الآيات، بس ما قيّمت ولا آية — ارجع بالزر «السابقة» وقيّم أداءك حتى نحسب خطة اليوم صح.';
+        } else if (rated < totalSlides) {
+            messageEl.textContent = `سمّعت ${toArabicDigits(rated)} من ${toArabicDigits(totalSlides)} آية اليوم — كمّل تقييم الباقي حتى تكون خطتك دقيقة.`;
+        } else if (needsWork === 0) {
+            messageEl.textContent = 'ما شاء الله! أتممت خطة اليوم كلها بتسميع متقن 🌱';
+        } else if (needsWork <= Math.floor(totalSlides / 2)) {
+            messageEl.textContent = 'ما شاء الله! أتممت خطة اليوم — أداء جيد، وبعض الآيات تحتاج تثبيت.';
+        } else {
+            messageEl.textContent = 'أتممت خطة اليوم — لا بأس، التكرار هو الطريق. الآيات الصعبة محفوظة لك للمراجعة.';
+        }
+
+        const weakNumbers = Object.entries(ratings)
+            .filter(([, rating]) => rating === 'needs_work')
+            .map(([index]) => slides[index]?.dataset.ayahNumber)
+            .filter(Boolean);
+
+        if (weakNumbers.length) {
+            reviewEl.textContent = `ستُضاف لقائمة المراجعة: الآية ${weakNumbers.map(n => toArabicDigits(Number(n))).join('، ')}.`;
+            reviewEl.classList.remove('hidden');
+        } else {
+            reviewEl.classList.add('hidden');
+        }
+
+        document.getElementById('recite-container')?.classList.add('hidden');
+        completeDiv.classList.remove('hidden');
+
+        progressBar.style.width = '100%';
+        progressText.textContent = `${toArabicDigits(totalSlides)} من ${toArabicDigits(totalSlides)}`;
+
+        try {
+            completeDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (error) {
+            // تجاهل
+        }
+    }
+
+    // Initial
+    updateProgress();
+});
+</script>
+@endpush
+
+</x-layouts.adult>
