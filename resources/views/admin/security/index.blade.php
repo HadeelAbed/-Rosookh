@@ -41,22 +41,35 @@
             </div>
 
             @if (! $enabled && $pendingSecret)
-                <div class="p-4 rounded-xl border border-rosookh-border bg-rosookh-bg/60 space-y-3">
-                    <p class="text-sm text-rosookh-text">1) أضف الحساب في تطبيق المصادقة بإدخال هذا المفتاح:</p>
-                    <p class="font-mono text-center text-lg tracking-widest text-rosookh-primary break-all select-all">{{ $pendingSecret }}</p>
+                <div class="p-4 rounded-xl border border-rosookh-border bg-rosookh-bg/60 space-y-4">
+                    <div class="space-y-1">
+                        <p class="text-sm font-medium text-rosookh-text">1) افتح تطبيق المصادقة على هاتفك</p>
+                        <p class="text-xs text-rosookh-textMuted">Google Authenticator، أو Microsoft Authenticator، أو Authy — كلها مجانية.</p>
+                        <p class="text-xs text-rosookh-textMuted">اضغط زر <span class="font-mono">+</span> في التطبيق ثم اختر «مسح رمز QR» ووجّه الكاميرا إلى الرمز التالي:</p>
+                    </div>
 
-                    <details>
-                        <summary class="text-xs text-rosookh-textMuted cursor-pointer">رابط الإعداد (otpauth)</summary>
-                        <p class="mt-2 text-xs break-all font-mono text-rosookh-textMuted select-all">{{ $provisioningUri }}</p>
-                    </details>
+                    @if ($qrSvg)
+                        <div class="bg-white p-3 rounded-xl w-fit mx-auto" role="img" aria-label="رمز QR لإعداد المصادقة الثنائية">
+                            {!! $qrSvg !!}
+                        </div>
+                    @else
+                        <p class="text-xs text-center text-rosookh-blush">تعذّر توليد رمز QR — استخدم المفتاح اليدوي أدناه.</p>
+                    @endif
 
-                    <p class="text-sm text-rosookh-text">2) بعد إضافة الحساب، أدخل الرمز المكوّن من 6 أرقام لتأكيد التفعيل:</p>
+                    <div class="space-y-1">
+                        <p class="text-xs text-center text-rosookh-textMuted">أو إن لم تعمل الكاميرا: «إدخال مفتاح الإعداد» (Enter setup key) والصق هذا المفتاح:</p>
+                        <p class="font-mono text-center text-lg tracking-widest text-rosookh-primary break-all select-all">{{ $pendingSecret }}</p>
+                    </div>
 
-                    <form method="POST" action="{{ route('admin.security.confirm') }}" class="flex flex-col sm:flex-row gap-3">
-                        @csrf
-                        <input type="text" name="code" class="input text-center tracking-[0.4em]" inputmode="numeric" maxlength="6" placeholder="000000" required>
-                        <button type="submit" class="btn-primary whitespace-nowrap">تأكيد وتفعيل</button>
-                    </form>
+                    <div class="pt-3 border-t border-rosookh-border space-y-3">
+                        <p class="text-sm font-medium text-rosookh-text">2) سيعرض التطبيق رقماً جديداً كل 30 ثانية — اكتب الرقم الظاهر الآن:</p>
+
+                        <form method="POST" action="{{ route('admin.security.confirm') }}" class="flex flex-col sm:flex-row gap-3">
+                            @csrf
+                            <input type="text" name="code" class="input text-center tracking-[0.4em]" inputmode="numeric" maxlength="6" placeholder="000000" required>
+                            <button type="submit" class="btn-primary whitespace-nowrap">تأكيد وتفعيل</button>
+                        </form>
+                    </div>
                 </div>
             @endif
 

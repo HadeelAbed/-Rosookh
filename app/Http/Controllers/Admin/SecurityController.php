@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Services\TwoFactorService;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -15,14 +19,38 @@ class SecurityController extends Controller
     {
         $user = $request->user();
 
+        $provisioningUri = $user->two_factor_secret
+            ? $twoFactor->provisioningUri($user->two_factor_secret, $user->email)
+            : null;
+
         return view('admin.security.index', [
             'enabled' => $user->hasTwoFactorEnabled(),
             'pendingSecret' => $user->hasTwoFactorEnabled() ? null : $user->two_factor_secret,
-            'provisioningUri' => $user->two_factor_secret
-                ? $twoFactor->provisioningUri($user->two_factor_secret, $user->email)
-                : null,
+            'provisioningUri' => $provisioningUri,
+            'qrSvg' => $this->qrSvg($provisioningUri),
             'recoveryCodes' => $request->session()->get('recovery_codes', []),
         ]);
+    }
+
+    /**
+     * رمز QR بصيغة SVG ليسهل مسحه بتطبيق المصادقة بدل كتابة المفتاح يدوياً.
+     */
+    private function qrSvg(?string $uri): ?string
+    {
+        if (! $uri) {
+            return null;
+        }
+
+        try {
+            $renderer = new ImageRenderer(new RendererStyle(200, 1), new SvgImageBackEnd);
+            $svg = (new Writer($renderer))->writeString($uri);
+
+            return preg_replace('/^<\?xml[^>]*\?>\s*/', '', $svg);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     public function enable(Request $request, TwoFactorService $twoFactor): RedirectResponse

@@ -36,6 +36,20 @@ class TwoFactorTest extends TestCase
     }
 
     /** @test */
+    public function security_page_shows_qr_code_while_enrollment_is_pending(): void
+    {
+        $admin = User::factory()->create(['type' => 'admin']);
+        $admin->assignRole('admin');
+        $admin->forceFill(['two_factor_secret' => $this->twoFactor->generateSecret()])->save();
+
+        $this->actingAs($admin)
+            ->get(route('admin.security.index'))
+            ->assertOk()
+            ->assertSee('<svg', false)
+            ->assertSee('مسح رمز QR', false);
+    }
+
+    /** @test */
     public function login_requires_challenge_when_two_factor_enabled(): void
     {
         $user = $this->adminWithTwoFactor();
