@@ -1,0 +1,113 @@
+<x-layouts.admin>
+    <div class="max-w-2xl mx-auto space-y-6">
+        <div>
+            <h1 class="text-2xl font-heading text-rosookh-text">الأمان</h1>
+            <p class="text-rosookh-textMuted">المصادقة الثنائية إلزامية لحسابات الإدارة.</p>
+        </div>
+
+        @if (session('error'))
+            <div class="p-4 rounded-xl border border-rosookh-blush/30 bg-rosookh-blush/10 text-sm text-rosookh-blush" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
+        @if (session('success'))
+            <div class="p-4 rounded-xl border border-rosookh-sage/30 bg-rosookh-sage/10 text-sm text-rosookh-sage" role="alert">
+                {{ session('success') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="p-4 rounded-xl border border-rosookh-blush/30 bg-rosookh-blush/10 text-sm text-rosookh-blush" role="alert">
+                <ul class="space-y-1">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <div class="card p-6 space-y-4">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <h2 class="font-heading text-lg text-rosookh-text">المصادقة الثنائية</h2>
+                    <p class="text-sm text-rosookh-textMuted mt-1">
+                        حماية إضافية بكلمة مرور لمرة واحدة من تطبيق مثل Google Authenticator أو Authy.
+                    </p>
+                </div>
+                <span class="px-3 py-1 text-xs font-medium rounded-full {{ $enabled ? 'badge badge-success' : 'badge badge-danger' }}">
+                    {{ $enabled ? 'مفعّلة' : 'غير مفعّلة' }}
+                </span>
+            </div>
+
+            @if (! $enabled && $pendingSecret)
+                <div class="p-4 rounded-xl border border-rosookh-border bg-rosookh-bg/60 space-y-3">
+                    <p class="text-sm text-rosookh-text">1) أضف الحساب في تطبيق المصادقة بإدخال هذا المفتاح:</p>
+                    <p class="font-mono text-center text-lg tracking-widest text-rosookh-primary break-all select-all">{{ $pendingSecret }}</p>
+
+                    <details>
+                        <summary class="text-xs text-rosookh-textMuted cursor-pointer">رابط الإعداد (otpauth)</summary>
+                        <p class="mt-2 text-xs break-all font-mono text-rosookh-textMuted select-all">{{ $provisioningUri }}</p>
+                    </details>
+
+                    <p class="text-sm text-rosookh-text">2) بعد إضافة الحساب، أدخل الرمز المكوّن من 6 أرقام لتأكيد التفعيل:</p>
+
+                    <form method="POST" action="{{ route('admin.security.confirm') }}" class="flex flex-col sm:flex-row gap-3">
+                        @csrf
+                        <input type="text" name="code" class="input text-center tracking-[0.4em]" inputmode="numeric" maxlength="6" placeholder="000000" required>
+                        <button type="submit" class="btn-primary whitespace-nowrap">تأكيد وتفعيل</button>
+                    </form>
+                </div>
+            @endif
+
+            @if (! $enabled && ! $pendingSecret)
+                <form method="POST" action="{{ route('admin.security.enable') }}">
+                    @csrf
+                    <button type="submit" class="btn-primary">تفعيل المصادقة الثنائية</button>
+                </form>
+            @endif
+
+            @if ($enabled)
+                <div class="text-sm text-rosookh-textMuted space-y-2">
+                    <p>مفعّلة منذ {{ auth()->user()->two_factor_confirmed_at?->format('Y/m/d') }}.</p>
+                    <p>الرموز الاحتياطية المتبقية: {{ count(auth()->user()->two_factor_recovery_codes ?? []) }}</p>
+                </div>
+            @endif
+        </div>
+
+        @if (! empty($recoveryCodes))
+            <div class="card p-6 space-y-3 border border-rosookh-sage/30">
+                <h2 class="font-heading text-lg text-rosookh-text">الرموز الاحتياطية</h2>
+                <p class="text-sm text-rosookh-blush">احفظها الآن في مكان آمن — لن تُعرض مرة أخرى.</p>
+                <div class="grid grid-cols-2 gap-2 font-mono text-sm">
+                    @foreach ($recoveryCodes as $code)
+                        <span class="px-3 py-2 rounded-lg bg-rosookh-bg border border-rosookh-border text-center select-all">{{ $code }}</span>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
+        @if ($enabled)
+            <div class="card p-6 space-y-5">
+                <div class="space-y-3">
+                    <h2 class="font-heading text-lg text-rosookh-text">توليد رموز احتياطية جديدة</h2>
+                    <form method="POST" action="{{ route('admin.security.recovery') }}" class="flex flex-col sm:flex-row gap-3">
+                        @csrf
+                        <input type="password" name="password" class="input" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
+                        <button type="submit" class="btn-secondary whitespace-nowrap">توليد</button>
+                    </form>
+                </div>
+
+                <div class="pt-5 border-t border-rosookh-border space-y-3">
+                    <h2 class="font-heading text-lg text-rosookh-blush">إيقاف المصادقة الثنائية</h2>
+                    <p class="text-sm text-rosookh-textMuted">سيُطلب منك تفعيلها مجدداً قبل استخدام لوحة الإدارة.</p>
+                    <form method="POST" action="{{ route('admin.security.disable') }}" class="flex flex-col sm:flex-row gap-3">
+                        @csrf
+                        <input type="password" name="password" class="input" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
+                        <button type="submit" class="btn-outline whitespace-nowrap">إيقاف</button>
+                    </form>
+                </div>
+            </div>
+        @endif
+    </div>
+</x-layouts.admin>

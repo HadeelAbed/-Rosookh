@@ -2,6 +2,8 @@
 # كل الطلبات تُوجَّه إلى public/ فلا يُكشف .env أو vendor أو الكود المصدري.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # حجب مسارات الفحص الشائعة التي تستخدمها أدوات اختراق المواقع
+    RewriteRule ^(wp-login\.php|wp-admin|wp-includes|xmlrpc\.php|phpmyadmin|adminer\.php|shell\.php|vendor|storage/logs) - [F,L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 

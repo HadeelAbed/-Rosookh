@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -24,6 +25,11 @@ class AuthenticatedSessionController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            Log::warning('Failed login attempt', [
+                'email' => $credentials['email'],
+                'ip' => $request->ip(),
+            ]);
+
             throw ValidationException::withMessages([
                 'email' => 'بيانات الدخول غير صحيحة.',
             ]);
@@ -39,6 +45,17 @@ class AuthenticatedSessionController extends Controller
             throw ValidationException::withMessages([
                 'email' => 'هذا الحساب غير مفعّل. تواصل مع الدعم.',
             ]);
+        }
+
+        // الحسابات المفعّلة للمصادقة الثنائية تنتقل إلى خطوة التحقق قبل إتمام الدخول
+        if ($user->hasTwoFactorEnabled()) {
+            Auth::logout();
+
+            $request->session()->put('login.2fa.id', $user->id);
+            $request->session()->put('login.2fa.remember', $request->boolean('remember'));
+            $request->session()->put('login.2fa.attempts', 0);
+
+            return redirect()->route('two-factor.login');
         }
 
         $user->forceFill(['last_login_at' => now()])->save();

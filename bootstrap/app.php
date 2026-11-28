@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdminTwoFactor;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureUserType;
 use App\Http\Middleware\SecurityHeaders;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'user.type' => EnsureUserType::class,
+            'admin.2fa' => EnsureAdminTwoFactor::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

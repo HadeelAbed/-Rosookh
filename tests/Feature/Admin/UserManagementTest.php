@@ -25,6 +25,11 @@ class UserManagementTest extends TestCase
 
         $this->admin = User::factory()->create(['type' => 'admin']);
         $this->admin->assignRole('admin');
+        // المصادقة الثنائية إلزامية للأدمن في لوحة الإدارة
+        $this->admin->forceFill([
+            'two_factor_secret' => 'JBSWY3DPEHPK3PXP',
+            'two_factor_confirmed_at' => now(),
+        ])->save();
 
         $this->regularUser = User::factory()->create(['type' => 'adult']);
         $this->regularUser->assignRole('adult');

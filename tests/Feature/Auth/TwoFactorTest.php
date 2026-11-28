@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\User;
+use App\Services\TwoFactorService;
+use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TwoFactorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PASSWORD = 'RosookhTest!2026';
+
+    private TwoFactorService $twoFactor;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(RolePermissionSeeder::class);
+        $this->twoFactor = app(TwoFactorService::class);
+    }
+
+    /** @test */
+    public function admin_without_two_factor_is_sent_to_security_page(): void
+    {
+        $admin = User::factory()->create(['type' => 'admin']);
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertRedirect(route('admin.security.index'));
+    }
+
+    /** @test */
+    public function login_requires_challenge_when_two_factor_enabled(): void
+    {
+        $user = $this->adminWithTwoFactor();
+
+        $this->post('/login', ['email' => $user->email, 'password' => self::PASSWORD])
+            ->assertRedirect(route('two-factor.login'));
+
+        $this->assertGuest();
+    }
+
+    /** @test */
+    public function valid_code_completes_login(): void
+    {
+        $user = $this->adminWithTwoFactor();
+
+        $this->post('/login', ['email' => $user->email, 'password' => self::PASSWORD]);
+
+        $code = $this->twoFactor->codeAt($user->two_factor_secret, time());
+
+        $this->post('/two-factor-challenge', ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    /** @test */
+    public function invalid_code_is_rejected(): void
+    {
+        $user = $this->adminWithTwoFactor();
+
+        $this->post('/login', ['email' => $user->email, 'password' => self::PASSWORD]);
+
+        $this->post('/two-factor-challenge', ['code' => '000000'])
+            ->assertSessionHasErrors('code');
+
+        $this->assertGuest();
+    }
+
+    /** @test */
+    public function recovery_code_is_single_use(): void
+    {
+        $user = $this->adminWithTwoFactor();
+
+        $this->post('/login', ['email' => $user->email, 'password' => self::PASSWORD]);
+
+        $this->post('/two-factor-challenge', ['recovery_code' => 'AAAAAA-111111'])
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(['BBBBBB-222222'], $user->fresh()->two_factor_recovery_codes);
+    }
+
+    private function adminWithTwoFactor(): User
+    {
+        $user = User::factory()->create([
+            'type' => 'admin',
+            'password' => bcrypt(self::PASSWORD),
+        ]);
+        $user->assignRole('admin');
+
+        $user->forceFill([
+            'two_factor_secret' => $this->twoFactor->generateSecret(),
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => ['AAAAAA-111111', 'BBBBBB-222222'],
+        ])->save();
+
+        return $user->fresh();
+    }
+}

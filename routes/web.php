@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
 use App\Http\Controllers\Admin\RecitationController;
+use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SurahController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Adult\DashboardController as AdultDashboardController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\Child\DashboardController as ChildDashboardController;
 use App\Http\Controllers\Child\ProgressController;
@@ -67,6 +69,13 @@ Route::middleware('guest')->group(function () {
 
     Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])->name('password.reset');
     Route::post('reset-password', [NewPasswordController::class, 'store'])->name('password.update');
+
+    // خطوة التحقق الثانية بعد كلمة المرور (حسابات الإدارة)
+    Route::get('two-factor-challenge', [TwoFactorChallengeController::class, 'create'])
+        ->middleware('throttle:10,1')
+        ->name('two-factor.login');
+    Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])
+        ->middleware('throttle:5,1');
 });
 
 /*
@@ -503,8 +512,15 @@ Route::middleware(['auth', 'verified', 'role:parent'])->prefix('parent')->name('
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+    // الإعدادات الأمنية (المصادقة الثنائية) — متاحة حتى قبل التفعيل الإلزامي
+    Route::get('security', [SecurityController::class, 'index'])->name('security.index');
+    Route::post('security/2fa', [SecurityController::class, 'enable'])->name('security.enable');
+    Route::post('security/2fa/confirm', [SecurityController::class, 'confirm'])->name('security.confirm');
+    Route::post('security/2fa/disable', [SecurityController::class, 'disable'])->name('security.disable');
+    Route::post('security/recovery-codes', [SecurityController::class, 'regenerateRecoveryCodes'])->name('security.recovery');
     Route::resource('users', UserController::class)->except('show');
     Route::get('surahs/{surah}/ayahs', [SurahController::class, 'ayahs'])->name('surahs.ayahs');
     Route::resource('surahs', SurahController::class)->except('show');

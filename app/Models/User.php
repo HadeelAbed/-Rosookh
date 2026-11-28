@@ -39,6 +39,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'preferences' => 'array',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -153,6 +156,11 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     // Helpers
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
+    }
+
     public function isAdult(): bool
     {
         return $this->type === self::TYPE_ADULT;

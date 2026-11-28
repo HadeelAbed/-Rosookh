@@ -14,6 +14,9 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
+    # حجب مسارات الفحص الشائعة التي تستخدمها أدوات اختراق المواقع
+    RewriteRule ^(wp-login\.php|wp-admin|wp-includes|xmlrpc\.php|phpmyadmin|adminer\.php|shell\.php|vendor|storage/logs) - [F,L]
+
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
