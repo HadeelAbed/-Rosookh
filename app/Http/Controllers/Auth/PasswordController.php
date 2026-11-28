@@ -18,7 +18,13 @@ class PasswordController extends Controller
         $data = $request->validate([
             'current_password' => ['required', 'string', 'current_password'],
             'password' => ['required', 'confirmed', Password::defaults()],
-        ], [], [
+        ], [
+            'current_password' => 'كلمة المرور الحالية غير صحيحة.',
+            'current_password.required' => 'أدخل كلمة المرور الحالية.',
+            'password.required' => 'أدخل كلمة المرور الجديدة.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير مطابق.',
+            'password.min' => 'كلمة المرور يجب أن تكون ٨ أحرف على الأقل.',
+        ], [
             'current_password' => 'كلمة المرور الحالية',
             'password' => 'كلمة المرور الجديدة',
         ]);
