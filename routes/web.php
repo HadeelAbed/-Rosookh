@@ -533,6 +533,8 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::resource('recitations', RecitationController::class)->except('show');
     Route::get('settings', fn () => view('admin.settings.index'))->name('settings.index');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/students', [ReportController::class, 'students'])->name('reports.students');
+    Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
     Route::get('feedback', [AdminFeedbackController::class, 'index'])->name('feedback.index');
     Route::patch('feedback/{feedback}', [AdminFeedbackController::class, 'update'])->name('feedback.update');
 });
