@@ -88,23 +88,9 @@
                         <a href="{{ route('register') }}" class="text-rosookh-primary font-semibold hover:underline">أنشئ حساباً جديداً</a>
                     </p>
                 </div>
-
-                <div class="mt-6 p-4 rounded-xl border border-rosookh-border bg-rosookh-surface/60">
-                    <p class="text-xs text-rosookh-textMuted text-center mb-3">دخول سريع للتجربة:</p>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('adult')">مستخدم كبار</button>
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('parent')">ولي أمر</button>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
 
-    <script>
-        function fillDemo(type) {
-            document.getElementById('email').value = type === 'adult' ? 'adult@demo.com' : 'parent@demo.com';
-            document.getElementById('password').value = 'password123';
-        }
-    </script>
 </body>
 </html>
