@@ -30,17 +30,17 @@
         <div class="card p-6 space-y-4">
             <div class="flex items-center justify-between gap-4">
                 <div>
-                    <h2 class="font-heading text-lg text-rosookh-text">المصادقة الثنائية</h2>
+                    <h2 class="font-heading text-lg text-rosookh-text">تطبيق المصادقة (Google Authenticator / Authy)</h2>
                     <p class="text-sm text-rosookh-textMuted mt-1">
-                        حماية إضافية بكلمة مرور لمرة واحدة من تطبيق مثل Google Authenticator أو Authy.
+                        رمز من 6 أرقام يتغيّر كل 30 ثانية من تطبيق على هاتفك، ويعمل بدون إنترنت.
                     </p>
                 </div>
-                <span class="px-3 py-1 text-xs font-medium rounded-full {{ $enabled ? 'badge badge-success' : 'badge badge-danger' }}">
-                    {{ $enabled ? 'مفعّلة' : 'غير مفعّلة' }}
+                <span class="px-3 py-1 text-xs font-medium rounded-full {{ $totpEnabled ? 'badge badge-success' : 'badge badge-danger' }}">
+                    {{ $totpEnabled ? 'مفعّل' : 'غير مفعّل' }}
                 </span>
             </div>
 
-            @if (! $enabled && $pendingSecret)
+            @if (! $totpEnabled && $pendingSecret)
                 <div class="p-4 rounded-xl border border-rosookh-border bg-rosookh-bg/60 space-y-4">
                     <div class="space-y-1">
                         <p class="text-sm font-medium text-rosookh-text">1) افتح تطبيق المصادقة على هاتفك</p>
@@ -73,18 +73,57 @@
                 </div>
             @endif
 
-            @if (! $enabled && ! $pendingSecret)
+            @if (! $totpEnabled && ! $pendingSecret)
                 <form method="POST" action="{{ route('admin.security.enable') }}">
                     @csrf
                     <button type="submit" class="btn-primary">تفعيل المصادقة الثنائية</button>
                 </form>
             @endif
 
-            @if ($enabled)
+            @if ($totpEnabled)
                 <div class="text-sm text-rosookh-textMuted space-y-2">
                     <p>مفعّلة منذ {{ auth()->user()->two_factor_confirmed_at?->format('Y/m/d') }}.</p>
                     <p>الرموز الاحتياطية المتبقية: {{ count(auth()->user()->two_factor_recovery_codes ?? []) }}</p>
                 </div>
+            @endif
+        </div>
+
+        <div class="card p-6 space-y-4">
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <h2 class="font-heading text-lg text-rosookh-text">رمز بالبريد الإلكتروني (الأسهل)</h2>
+                    <p class="text-sm text-rosookh-textMuted mt-1">
+                        بدون تطبيق: نرسل رمزاً من 6 أرقام إلى بريدك عند كل دخول، صالح 10 دقائق.
+                    </p>
+                </div>
+                <span class="px-3 py-1 text-xs font-medium rounded-full {{ $emailEnabled ? 'badge badge-success' : 'badge badge-danger' }}">
+                    {{ $emailEnabled ? 'مفعّل' : 'غير مفعّل' }}
+                </span>
+            </div>
+
+            <p class="text-sm text-rosookh-text">
+                البريد: <span class="font-mono" dir="ltr">{{ $maskedEmail }}</span>
+            </p>
+
+            @unless ($emailVerified)
+                <p class="text-sm text-rosookh-blush">بريدك غير موثّق، ولا يمكن إرسال رموز إليه قبل التوثيق.</p>
+            @endunless
+
+            @if ($emailEnabled)
+                <p class="text-xs text-rosookh-textMuted">لإيقاف رمز البريد أدخل كلمة المرور الحالية.</p>
+                <form method="POST" action="{{ route('admin.security.email.disable') }}" class="flex flex-col sm:flex-row gap-3">
+                    @csrf
+                    <input type="password" name="password" class="input" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
+                    <button type="submit" class="btn-outline whitespace-nowrap">إيقاف رمز البريد</button>
+                </form>
+            @else
+                <p class="text-xs text-rosookh-textMuted">
+                    التفعيل هنا يوقف تطبيق المصادقة (إن كان مفعّلاً) ويعتمد على البريد بدلاً منه.
+                </p>
+                <form method="POST" action="{{ route('admin.security.email') }}">
+                    @csrf
+                    <button type="submit" class="btn-secondary" @disabled(! $emailVerified)>تفعيل رمز البريد</button>
+                </form>
             @endif
         </div>
 
@@ -100,7 +139,7 @@
             </div>
         @endif
 
-        @if ($enabled)
+        @if ($totpEnabled)
             <div class="card p-6 space-y-5">
                 <div class="space-y-3">
                     <h2 class="font-heading text-lg text-rosookh-text">توليد رموز احتياطية جديدة</h2>

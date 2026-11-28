@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\EmailTwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -48,12 +49,30 @@ class AuthenticatedSessionController extends Controller
         }
 
         // الحسابات المفعّلة للمصادقة الثنائية تنتقل إلى خطوة التحقق قبل إتمام الدخول
-        if ($user->hasTwoFactorEnabled()) {
+        $method = $user->twoFactorMethod();
+
+        if ($method !== null) {
             Auth::logout();
 
             $request->session()->put('login.2fa.id', $user->id);
+            $request->session()->put('login.2fa.method', $method);
             $request->session()->put('login.2fa.remember', $request->boolean('remember'));
             $request->session()->put('login.2fa.attempts', 0);
+
+            if ($method === 'email') {
+                try {
+                    app(EmailTwoFactorService::class)->send($user);
+                } catch (\Throwable $e) {
+                    report($e);
+                    Log::error('2FA email send failed', ['user_id' => $user->id]);
+
+                    $request->session()->forget(['login.2fa.id', 'login.2fa.method', 'login.2fa.attempts', 'login.2fa.remember']);
+
+                    throw ValidationException::withMessages([
+                        'email' => 'تعذّر إرسال رمز التحقق إلى بريدك الآن. حاول بعد قليل.',
+                    ]);
+                }
+            }
 
             return redirect()->route('two-factor.login');
         }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\EmailTwoFactorService;
 use App\Services\TwoFactorService;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -25,6 +26,10 @@ class SecurityController extends Controller
 
         return view('admin.security.index', [
             'enabled' => $user->hasTwoFactorEnabled(),
+            'totpEnabled' => $user->twoFactorMethod() === 'totp',
+            'emailEnabled' => $user->two_factor_method === 'email' && $user->hasVerifiedEmail(),
+            'emailVerified' => $user->hasVerifiedEmail(),
+            'maskedEmail' => app(EmailTwoFactorService::class)->maskedEmail($user),
             'pendingSecret' => $user->hasTwoFactorEnabled() ? null : $user->two_factor_secret,
             'provisioningUri' => $provisioningUri,
             'qrSvg' => $this->qrSvg($provisioningUri),
@@ -64,6 +69,7 @@ class SecurityController extends Controller
         $secret = $user->two_factor_secret ?: $twoFactor->generateSecret();
 
         $user->forceFill([
+            'two_factor_method' => null,
             'two_factor_secret' => $secret,
             'two_factor_confirmed_at' => null,
         ])->save();
@@ -112,7 +118,7 @@ class SecurityController extends Controller
             'password' => ['required', 'string', 'current_password'],
         ], ['password.current_password' => 'كلمة المرور غير صحيحة.'], ['password' => 'كلمة المرور']);
 
-        if (! $user->hasTwoFactorEnabled()) {
+        if ($user->twoFactorMethod() !== 'totp') {
             return back()->with('error', 'المصادقة الثنائية غير مفعّلة.');
         }
 
@@ -133,11 +139,12 @@ class SecurityController extends Controller
             'password' => ['required', 'string', 'current_password'],
         ], ['password.current_password' => 'كلمة المرور غير صحيحة.'], ['password' => 'كلمة المرور']);
 
-        if (! $user->hasTwoFactorEnabled()) {
+        if ($user->twoFactorMethod() !== 'totp') {
             return back()->with('error', 'المصادقة الثنائية غير مفعّلة.');
         }
 
         $user->forceFill([
+            'two_factor_method' => null,
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
@@ -146,5 +153,47 @@ class SecurityController extends Controller
         Log::warning('2FA disabled', ['user_id' => $user->id, 'ip' => $request->ip()]);
 
         return back()->with('success', 'تم إيقاف المصادقة الثنائية.');
+    }
+
+    /**
+     * العامل الثاني عبر البريد: أسهل بديل لتطبيق المصادقة.
+     */
+    public function enableEmail(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $user->hasVerifiedEmail()) {
+            return back()->with('error', 'وثّق بريدك الإلكتروني أولاً حتى تصلك رموز الدخول.');
+        }
+
+        $user->forceFill([
+            'two_factor_method' => 'email',
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+        ])->save();
+
+        Log::info('2FA email enabled', ['user_id' => $user->id, 'ip' => $request->ip()]);
+
+        return back()->with('success', 'تم تفعيل رمز البريد. سيصلك رمز من 6 أرقام عند كل دخول.');
+    }
+
+    public function disableEmail(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'password' => ['required', 'string', 'current_password'],
+        ], ['password.current_password' => 'كلمة المرور غير صحيحة.'], ['password' => 'كلمة المرور']);
+
+        $user = $request->user();
+
+        if ($user->two_factor_method !== 'email') {
+            return back()->with('error', 'رمز البريد غير مفعّل.');
+        }
+
+        $user->forceFill(['two_factor_method' => null])->save();
+
+        Log::warning('2FA email disabled', ['user_id' => $user->id, 'ip' => $request->ip()]);
+
+        return back()->with('success', 'تم إيقاف رمز البريد.');
     }
 }

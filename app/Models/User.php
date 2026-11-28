@@ -156,9 +156,25 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     // Helpers
+    /**
+     * العامل الثاني المفعّل: "totp" لتطبيق المصادقة، "email" لرمز البريد، أو null.
+     */
+    public function twoFactorMethod(): ?string
+    {
+        if ($this->two_factor_confirmed_at !== null && filled($this->two_factor_secret)) {
+            return 'totp';
+        }
+
+        if ($this->two_factor_method === 'email' && $this->hasVerifiedEmail()) {
+            return 'email';
+        }
+
+        return null;
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
-        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
+        return $this->twoFactorMethod() !== null;
     }
 
     public function isAdult(): bool

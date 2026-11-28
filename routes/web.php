@@ -76,6 +76,9 @@ Route::middleware('guest')->group(function () {
         ->name('two-factor.login');
     Route::post('two-factor-challenge', [TwoFactorChallengeController::class, 'store'])
         ->middleware('throttle:5,1');
+    Route::post('two-factor-challenge/resend', [TwoFactorChallengeController::class, 'resend'])
+        ->middleware('throttle:3,1')
+        ->name('two-factor.resend');
 });
 
 /*
@@ -520,6 +523,8 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::post('security/2fa', [SecurityController::class, 'enable'])->name('security.enable');
     Route::post('security/2fa/confirm', [SecurityController::class, 'confirm'])->name('security.confirm');
     Route::post('security/2fa/disable', [SecurityController::class, 'disable'])->name('security.disable');
+    Route::post('security/2fa/email', [SecurityController::class, 'enableEmail'])->name('security.email');
+    Route::post('security/2fa/email/disable', [SecurityController::class, 'disableEmail'])->name('security.email.disable');
     Route::post('security/recovery-codes', [SecurityController::class, 'regenerateRecoveryCodes'])->name('security.recovery');
     Route::resource('users', UserController::class)->except('show');
     Route::get('surahs/{surah}/ayahs', [SurahController::class, 'ayahs'])->name('surahs.ayahs');

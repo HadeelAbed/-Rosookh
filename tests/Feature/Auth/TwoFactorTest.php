@@ -3,9 +3,11 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Notifications\TwoFactorCodeEmail;
 use App\Services\TwoFactorService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class TwoFactorTest extends TestCase
@@ -100,6 +102,70 @@ class TwoFactorTest extends TestCase
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame(['BBBBBB-222222'], $user->fresh()->two_factor_recovery_codes);
+    }
+
+    /** @test */
+    public function email_method_sends_code_and_accepts_it(): void
+    {
+        Notification::fake();
+
+        $user = $this->adminWithEmailMethod();
+
+        $this->post('/login', ['email' => $user->email, 'password' => self::PASSWORD])
+            ->assertRedirect(route('two-factor.login'));
+
+        $code = null;
+        Notification::assertSentTo($user, TwoFactorCodeEmail::class, function (TwoFactorCodeEmail $notification) use (&$code) {
+            $code = $notification->code();
+
+            return true;
+        });
+
+        $this->post('/two-factor-challenge', ['code' => $code])
+            ->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    /** @test */
+    public function email_method_rejects_wrong_code(): void
+    {
+        Notification::fake();
+
+        $user = $this->adminWithEmailMethod();
+
+        $this->post('/login', ['email' => $user->email, 'password' => self::PASSWORD]);
+
+        $this->post('/two-factor-challenge', ['code' => '000000'])
+            ->assertSessionHasErrors('code');
+
+        $this->assertGuest();
+    }
+
+    /** @test */
+    public function email_method_requires_verified_email_to_enable(): void
+    {
+        $admin = User::factory()->create(['type' => 'admin', 'email_verified_at' => null]);
+        $admin->assignRole('admin');
+
+        $this->actingAs($admin)
+            ->post(route('admin.security.email'))
+            ->assertSessionHas('error');
+
+        $this->assertNull($admin->fresh()->two_factor_method);
+    }
+
+    private function adminWithEmailMethod(): User
+    {
+        $user = User::factory()->create([
+            'type' => 'admin',
+            'password' => bcrypt(self::PASSWORD),
+            'email_verified_at' => now(),
+        ]);
+        $user->assignRole('admin');
+        $user->forceFill(['two_factor_method' => 'email'])->save();
+
+        return $user->fresh();
     }
 
     private function adminWithTwoFactor(): User
