@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FeedbackController as AdminFeedbackController;
 use App\Http\Controllers\Admin\RecitationController;
+use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SurahController;
 use App\Http\Controllers\Admin\UserController;
@@ -531,7 +532,7 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::resource('surahs', SurahController::class)->except('show');
     Route::resource('recitations', RecitationController::class)->except('show');
     Route::get('settings', fn () => view('admin.settings.index'))->name('settings.index');
-    Route::get('reports', fn () => view('admin.reports.index'))->name('reports.index');
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('feedback', [AdminFeedbackController::class, 'index'])->name('feedback.index');
     Route::patch('feedback/{feedback}', [AdminFeedbackController::class, 'update'])->name('feedback.update');
 });
