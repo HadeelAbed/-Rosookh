@@ -1,8 +1,21 @@
 <x-layouts.admin>
     @php
         $maxRegistrations = max(1, $registrations->max('count'));
-        $maxActivity = max(1, $activity->max('count'));
         $activityTotal = $activity->sum('count');
+        $activityMax = max(1, (int) $activity->max('count'));
+        $chartWidth = 600;
+        $chartHeight = 160;
+        $chartPad = 8;
+        $pointCount = max(1, $activity->count());
+        $stepX = $pointCount > 1 ? ($chartWidth - 2 * $chartPad) / ($pointCount - 1) : 0;
+        $chartPoints = $activity->values()->map(fn ($bucket, $index) => [
+            'x' => round($chartPad + $index * $stepX, 1),
+            'y' => round($chartHeight - $chartPad - ($bucket['count'] / $activityMax) * ($chartHeight - 2 * $chartPad), 1),
+            'label' => $bucket['label'],
+            'count' => $bucket['count'],
+        ]);
+        $polyline = $chartPoints->map(fn ($point) => $point['x'].','.$point['y'])->implode(' ');
+        $areaPath = $chartPad.','.($chartHeight - $chartPad).' '.$polyline.' '.($chartWidth - $chartPad).','.($chartHeight - $chartPad);
     @endphp
 
     <div class="space-y-6">
@@ -50,15 +63,25 @@
                 <span class="text-sm text-rosookh-textMuted">{{ $activityTotal }} جلسة مكتملة</span>
             </div>
 
-            <div class="flex items-end gap-1 h-32" dir="ltr">
-                @foreach ($activity as $bucket)
-                    <div class="flex-1 min-w-0 group relative flex flex-col justify-end h-full">
-                        <div class="w-full rounded-t bg-rosookh-primary/80"
-                             style="height: {{ max(2, round($bucket['count'] / $maxActivity * 100)) }}%"
-                             title="{{ $bucket['label'] }}: {{ $bucket['count'] }}"></div>
-                    </div>
+            <svg viewBox="0 0 {{ $chartWidth }} {{ $chartHeight }}" preserveAspectRatio="none" class="w-full h-40 text-rosookh-primary" dir="ltr" role="img" aria-label="نشاط الحفظ في الفترة">
+                @foreach ([0.25, 0.5, 0.75] as $ratio)
+                    <line x1="0" x2="{{ $chartWidth }}"
+                          y1="{{ round($chartHeight * $ratio, 1) }}"
+                          y2="{{ round($chartHeight * $ratio, 1) }}"
+                          stroke="currentColor" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="4 4" />
                 @endforeach
-            </div>
+
+                <polygon points="{{ $areaPath }}" fill="currentColor" fill-opacity="0.12" />
+                <polyline points="{{ $polyline }}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+
+                @if ($chartPoints->count() <= 31)
+                    @foreach ($chartPoints as $point)
+                        <circle cx="{{ $point['x'] }}" cy="{{ $point['y'] }}" r="3" fill="currentColor" vector-effect="non-scaling-stroke">
+                            <title>{{ $point['label'] }}: {{ $point['count'] }}</title>
+                        </circle>
+                    @endforeach
+                @endif
+            </svg>
 
             <div class="flex justify-between text-xs text-rosookh-textMuted" dir="ltr">
                 <span>{{ $activity->first()['label'] ?? '' }}</span>
