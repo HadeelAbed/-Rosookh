@@ -872,6 +872,14 @@
 
             document.getElementById('celebration').classList.remove('hidden');
             createConfetti();
+
+            // صوت تحفيزي عند إنجاز المهمة (ولون مختلف لو أكمل الخطة كاملة)
+            if (window.KidSounds) {
+                window.KidSounds.play('success');
+                if (data.plan_completed) {
+                    setTimeout(() => window.KidSounds.play('planComplete'), 3200);
+                }
+            }
         }
 
         function createConfetti() {

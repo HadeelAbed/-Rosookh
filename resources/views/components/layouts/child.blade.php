@@ -68,6 +68,8 @@
 
     <x-feedback-widget :child="true" />
 
+    <x-kid-sounds />
+
     @stack('scripts')
 </body>
 </html>
