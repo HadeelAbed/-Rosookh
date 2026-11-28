@@ -37,6 +37,16 @@
                         {{ $totalStars ?? Auth::user()->childProfile?->total_stars ?? 0 }} نجمة
                     </span>
                     <span class="hidden sm:inline-flex chip">{{ $levelName ?? Auth::user()->childProfile?->getLevelName() ?? 'بذرة' }}</span>
+                    <button type="button" data-kid-sounds-toggle class="chip cursor-pointer" aria-pressed="false" aria-label="إيقاف الأصوات" title="إيقاف الأصوات">
+                        <svg data-kid-sounds-icon="on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a5 5 0 010 7M18.5 6a9 9 0 010 12"/>
+                        </svg>
+                        <svg data-kid-sounds-icon="off" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 9l5 6M21 9l-5 6"/>
+                        </svg>
+                    </button>
                     <span class="w-10 h-10 rounded-full overflow-hidden ring-1 ring-rosookh-primary/40">
                         <img src="{{ asset('images/mascot.jpg') }}" alt="" class="w-full h-full object-cover">
                     </span>
