@@ -114,7 +114,7 @@
                     <button id="listen-repeat" class="btn-kid-secondary">تكرار 3 مرات</button>
                     <button id="listen-next" class="btn-kid-primary">
                         التالي: اقرأ مع الشيخ
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                     </button>
                 </div>
             </div>
@@ -144,7 +144,7 @@
                     <button id="read-prev" class="btn-kid-secondary">العودة للاستماع</button>
                     <button id="read-next" class="btn-kid-accent">
                         التالي: سمّع لوحدك
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                     </button>
                 </div>
             </div>

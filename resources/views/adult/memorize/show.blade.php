@@ -5,7 +5,7 @@
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
                 <div>
                     <a href="{{ route('adult.plan.show', $planItem->plan) }}" class="text-rosookh-textMuted hover:text-rosookh-primary text-sm mb-1 flex items-center gap-1">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                         العودة للخطة
                     </a>
                     <h1 class="font-heading text-2xl text-rosookh-text">{{ $planItem->surah->name_ar }}</h1>
@@ -65,10 +65,10 @@
                 <div class="flex items-center gap-4 text-sm text-rosookh-textMuted">
                     <span id="current-ayah-indicator">آية 1 من {{ $ayahs->count() }}</span>
                     <button id="prev-ayah" class="p-2 rounded-lg bg-rosookh-border hover:bg-rosookh-border/80 transition-colors disabled:opacity-50" disabled aria-label="السابقة">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </button>
                     <button id="next-ayah" class="p-2 rounded-lg bg-rosookh-border hover:bg-rosookh-border/80 transition-colors" aria-label="التالية">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                     </button>
                 </div>
             </div>
@@ -298,7 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
         nextBtn.disabled = false;
         nextBtn.innerHTML = isLast
             ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
-            : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>';
+            : '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>';
         nextBtn.setAttribute('aria-label', isLast ? 'إنهاء الجلسة' : 'التالية');
         nextBtn.title = isLast ? 'أنجزت الآيات — إنهاء الجلسة' : 'الآية التالية';
         nextBtn.classList.toggle('bg-rosookh-leaf', isLast);

@@ -7,7 +7,7 @@
                 <p class="text-rosookh-textMuted">اختر ما تريد حفظه وحدد أهدافك اليومية</p>
             </div>
             <a href="{{ route('adult.plan.index') }}" class="btn-outline">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                 العودة
             </a>
         </div>

@@ -146,7 +146,7 @@
                         <div class="flex justify-between mt-6 pt-4 border-t border-rosookh-border/50">
                             <button class="recite-prev-btn btn-secondary {{ $index === 0 ? 'hidden' : '' }}"
                                     data-index="{{ $index - 1 }}">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                                 السابقة
                             </button>
                             <div class="text-sm text-rosookh-textMuted">
@@ -160,7 +160,7 @@
                             @else
                                 <button class="recite-next-btn btn-primary" data-index="{{ $index + 1 }}">
                                     التالية
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                                 </button>
                             @endif
                         </div>

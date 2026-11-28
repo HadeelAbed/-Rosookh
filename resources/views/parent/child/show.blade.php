@@ -4,7 +4,7 @@
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div class="flex items-center gap-4">
                 <a href="{{ route('parent.dashboard') }}" class="p-2 text-rosookh-textMuted hover:text-parent-purple transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                 </a>
                 <div>
                     <h1 class="text-2xl font-heading text-rosookh-primary">{{ $child->childProfile->nickname ?? $child->name }}</h1>

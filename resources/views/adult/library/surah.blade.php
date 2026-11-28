@@ -13,7 +13,7 @@
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
                 <div class="flex items-center gap-4">
                     <a href="{{ route('adult.library.index') }}" class="p-2 text-rosookh-textMuted hover:text-rosookh-primary transition-colors">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </a>
                     <div>
                         <div class="flex items-center gap-3">
@@ -207,7 +207,7 @@
         <div class="card p-4 flex items-center justify-between">
             @if ($prevSurah = $surahs->where('number', $surah->number - 1)->first())
                 <a href="{{ route('adult.library.surah', $prevSurah) }}" class="btn-secondary">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     السورة السابقة
                 </a>
             @else
@@ -222,7 +222,7 @@
             @if ($nextSurah = $surahs->where('number', $surah->number + 1)->first())
                 <a href="{{ route('adult.library.surah', $nextSurah) }}" class="btn-secondary">
                     السورة التالية
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                 </a>
             @else
                 <div class="w-32"></div>

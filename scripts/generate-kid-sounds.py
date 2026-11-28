@@ -5,12 +5,12 @@
     pip install edge-tts        # مرة واحدة فقط
     python scripts/generate-kid-sounds.py
 
-يعتمد على أصوات Edge العصبية (Neural) العربية الفصحى، بسرعة أعلى من الكلام
-الاعتيادي حتى تكون العبارة خفيفة وطبيعية.
+يعتمد على أصوات Edge العصبية (Neural) العربية الفصحى بسرعتها الطبيعية؛
+استخدم --rate لو أردت أسرع (+) أو أهدأ (-) من ذلك.
 
 خيارات:
     --force            إعادة توليد الملفات الموجودة
-    --rate +25%        تعديل السرعة (الافتراضي +20%)
+    --rate +15%        تعديل السرعة (الافتراضي +0% = سرعة طبيعية)
     --voice ar-SA-ZariyahNeural
     --list-voices      عرض كل الأصوات العربية المتاحة
 
@@ -31,7 +31,7 @@ OUTPUT_DIR = Path(__file__).resolve().parent.parent / "public" / "audio" / "kids
 
 # الصوت الافتراضي: صوت نسائي سعودي واضح يقرأ الفصحى، مناسب لتشجيع الأطفال
 DEFAULT_VOICE = "ar-SA-ZariyahNeural"
-DEFAULT_RATE = "+20%"
+DEFAULT_RATE = "+0%"
 
 # مفتاح الملف (يُستخدم في الواجهة) → النص المنطوق
 PHRASES = {
