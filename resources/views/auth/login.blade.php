@@ -45,6 +45,12 @@
                     <h1 class="font-heading text-2xl font-bold text-rosookh-text">أهلاً بعودتك</h1>
                     <p class="lede text-sm mt-1 mb-6">أكمل رحلتك من حيث توقفت.</p>
 
+                    @if (session('status'))
+                        <div class="mb-5 p-4 rounded-xl border border-rosookh-leaf/30 bg-rosookh-leaf/10 text-sm text-rosookh-leaf" role="status">
+                            {{ session('status') }}
+                        </div>
+                    @endif
+
                     @if ($errors->any())
                         <div class="mb-5 p-4 rounded-xl border border-rosookh-blush/30 bg-rosookh-blush/10 text-sm text-rosookh-blush" role="alert">
                             <ul class="space-y-1">
