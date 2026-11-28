@@ -31,7 +31,7 @@ class SurahController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'number' => ['required', 'integer', 'min:1', 'max:114', 'unique:surahs'],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['required', 'string', 'max:255'],
@@ -50,7 +50,7 @@ class SurahController extends Controller
             'ruku_count' => ['required', 'integer', 'min:0'],
         ]);
 
-        Surah::create($request->all());
+        Surah::create($validated);
 
         return redirect()->route('admin.surahs.index')
             ->with('success', 'تم إضافة السورة بنجاح');
@@ -63,7 +63,7 @@ class SurahController extends Controller
 
     public function update(Request $request, Surah $surah)
     {
-        $request->validate([
+        $validated = $request->validate([
             'number' => ['required', 'integer', 'min:1', 'max:114', 'unique:surahs,number,'.$surah->id],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['required', 'string', 'max:255'],
@@ -82,7 +82,7 @@ class SurahController extends Controller
             'ruku_count' => ['required', 'integer', 'min:0'],
         ]);
 
-        $surah->update($request->all());
+        $surah->update($validated);
 
         return redirect()->route('admin.surahs.index')
             ->with('success', 'تم تحديث السورة بنجاح');

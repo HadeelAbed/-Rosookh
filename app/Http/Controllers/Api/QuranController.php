@@ -177,7 +177,7 @@ class QuranController extends Controller
     public function search(Request $request): JsonResponse
     {
         $query = $request->get('q');
-        $limit = $request->get('limit', 20);
+        $limit = max(1, min((int) $request->get('limit', 20), 50));
 
         if (! $query || strlen($query) < 2) {
             return response()->json([]);

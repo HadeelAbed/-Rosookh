@@ -31,7 +31,7 @@ class RecitationController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'slug' => ['required', 'string', 'max:100', 'unique:recitations'],
             'name' => ['required', 'string', 'max:255'],
             'name_ar' => ['required', 'string', 'max:255'],
@@ -49,7 +49,7 @@ class RecitationController extends Controller
             Recitation::where('is_default', true)->update(['is_default' => false]);
         }
 
-        Recitation::create($request->all());
+        Recitation::create($validated);
 
         return redirect()->route('admin.recitations.index')
             ->with('success', 'تم إضافة القارئ بنجاح');
@@ -62,7 +62,7 @@ class RecitationController extends Controller
 
     public function update(Request $request, Recitation $recitation)
     {
-        $request->validate([
+        $validated = $request->validate([
             'slug' => ['required', 'string', 'max:100', 'unique:recitations,slug,'.$recitation->id],
             'name' => ['required', 'string', 'max:255'],
             'name_ar' => ['required', 'string', 'max:255'],
@@ -80,7 +80,7 @@ class RecitationController extends Controller
             Recitation::where('is_default', true)->where('id', '!=', $recitation->id)->update(['is_default' => false]);
         }
 
-        $recitation->update($request->all());
+        $recitation->update($validated);
 
         return redirect()->route('admin.recitations.index')
             ->with('success', 'تم تحديث القارئ بنجاح');
