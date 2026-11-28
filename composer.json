@@ -3,7 +3,7 @@
     "type": "project",
     "description": "ROSOOKH - Quranic Educational Platform",
     "keywords": ["laravel", "quran", "education", "memorization"],
-    "license": "MIT",
+    "license": "proprietary",
     "require": {
         "php": "^8.2",
         "laravel/framework": "^12.60",

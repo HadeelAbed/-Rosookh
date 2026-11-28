@@ -19,3 +19,17 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# ===== تقوية إضافية (رُسوخ) =====
+# منع عرض محتويات المجلدات
+Options -Indexes
+
+# منع قراءة الملفات المخفية مثل .env و .git
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# منع تقديم ملفات النسخ الاحتياطية والقواعد
+<FilesMatch "\.(env|ini|log|sql|bak|old|sh|lock|md)$">
+    Require all denied
+</FilesMatch>

@@ -1,0 +1,19 @@
+# حماية احتياطية إن ضُبط جذر الموقع (DocumentRoot) على مجلد المشروع بالخطأ:
+# كل الطلبات تُوجَّه إلى public/ فلا يُكشف .env أو vendor أو الكود المصدري.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# منع قراءة أي ملف مخفي (.env، .git، .htaccess ...)
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# منع عرض محتويات المجلدات
+Options -Indexes
+
+# منع تنفيذ وتقديم ملفات المشروع الحساسة حتى لو تغيّر الإعداد
+<FilesMatch "\.(env|ini|log|sql|sh|bak|old|json|lock|md|yml|yaml|xml|dist|example)$">
+    Require all denied
+</FilesMatch>
