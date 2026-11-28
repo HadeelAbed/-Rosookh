@@ -1,16 +1,20 @@
 @php
+    // بصمة زمنية للملفات حتى لا يستخدم المتصفح نسخة قديمة مخزّنة بعد تحديث الأصوات
+    $soundsVersion = @filemtime(public_path('audio/kids/welcome.mp3')) ?: 1;
+    $soundUrl = fn (string $file) => asset('audio/kids/' . $file) . '?v=' . $soundsVersion;
+
     $kidSounds = [
-        'welcome' => asset('audio/kids/welcome.mp3'),
+        'welcome' => $soundUrl('welcome.mp3'),
         'success' => [
-            asset('audio/kids/success-1.mp3'),
-            asset('audio/kids/success-2.mp3'),
-            asset('audio/kids/success-3.mp3'),
+            $soundUrl('success-1.mp3'),
+            $soundUrl('success-2.mp3'),
+            $soundUrl('success-3.mp3'),
         ],
         'encourage' => [
-            asset('audio/kids/encourage-1.mp3'),
-            asset('audio/kids/encourage-2.mp3'),
+            $soundUrl('encourage-1.mp3'),
+            $soundUrl('encourage-2.mp3'),
         ],
-        'planComplete' => asset('audio/kids/plan-complete.mp3'),
+        'planComplete' => $soundUrl('plan-complete.mp3'),
     ];
 @endphp
 

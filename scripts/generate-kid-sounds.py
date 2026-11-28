@@ -2,20 +2,36 @@
 """توليد الأصوات التحفيزية لأطفال رُسوخ (ملفات mp3 في public/audio/kids).
 
 الاستخدام:
+    pip install edge-tts        # مرة واحدة فقط
     python scripts/generate-kid-sounds.py
+
+يعتمد على أصوات Edge العصبية (Neural) العربية الفصحى، بسرعة أعلى من الكلام
+الاعتيادي حتى تكون العبارة خفيفة وطبيعية.
+
+خيارات:
+    --force            إعادة توليد الملفات الموجودة
+    --rate +25%        تعديل السرعة (الافتراضي +20%)
+    --voice ar-SA-ZariyahNeural
+    --list-voices      عرض كل الأصوات العربية المتاحة
 
 عدّل PHRASES لإضافة عبارة جديدة أو تغيير نصها، ثم شغّل السكربت من جديد.
 يحتاج اتصالاً بالإنترنت وقت التوليد فقط؛ الملفات الناتجة تُحفظ داخل المشروع
 ولا يحتاج تشغيلها أي اتصال.
 """
 
+import asyncio
+import os
 import sys
 import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
+import edge_tts
+
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "public" / "audio" / "kids"
+
+# الصوت الافتراضي: صوت نسائي سعودي واضح يقرأ الفصحى، مناسب لتشجيع الأطفال
+DEFAULT_VOICE = "ar-SA-ZariyahNeural"
+DEFAULT_RATE = "+20%"
 
 # مفتاح الملف (يُستخدم في الواجهة) → النص المنطوق
 PHRASES = {
@@ -28,45 +44,112 @@ PHRASES = {
     "plan-complete": "ما شاء الله! أكملت خطتك كاملة، وشجرتك كبرت! أنت بطل حقيقي.",
 }
 
-ENDPOINT = "https://translate.google.com/translate_tts"
+
+def option(name: str, default: str) -> str:
+    """قراءة قيمة خيار مثل --rate +20% ."""
+    if name in sys.argv:
+        index = sys.argv.index(name)
+        if index + 1 < len(sys.argv):
+            return sys.argv[index + 1]
+    return default
 
 
-def synthesize(text: str) -> bytes:
-    query = urllib.parse.urlencode({
-        "ie": "UTF-8",
-        "client": "tw-ob",
-        "tl": "ar",
-        "ttsspeed": "0.85",
-        "q": text,
-    })
-    request = urllib.request.Request(
-        f"{ENDPOINT}?{query}",
-        headers={
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
-            "Referer": "https://translate.google.com/",
-        },
-    )
+def mp3_duration(data: bytes) -> float:
+    """حساب مدة ملف mp3 من ترويسات الإطارات (بدون مكتبات خارجية)."""
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read()
+    bitrates_v1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+    bitrates_v2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+    sample_rates = {
+        3: [44100, 48000, 32000],  # MPEG 1
+        2: [22050, 24000, 16000],  # MPEG 2
+        0: [11025, 12000, 8000],   # MPEG 2.5
+    }
+
+    index = 0
+    seconds = 0.0
+    length = len(data)
+
+    while index + 4 <= length:
+        if data[index] != 0xFF or (data[index + 1] & 0xE0) != 0xE0:
+            index += 1
+            continue
+
+        header = int.from_bytes(data[index:index + 4], "big")
+        version = (header >> 19) & 0x3
+        layer = (header >> 17) & 0x3
+        bitrate_index = (header >> 12) & 0xF
+        rate_index = (header >> 10) & 0x3
+        padding = (header >> 9) & 0x1
+
+        if version == 1 or layer != 1 or bitrate_index in (0, 15) or rate_index == 3:
+            index += 1
+            continue
+
+        table = bitrates_v1 if version == 3 else bitrates_v2
+        bitrate = table[bitrate_index] * 1000
+        sample_rate = sample_rates[version][rate_index]
+        samples = 1152 if version == 3 else 576
+        frame_length = (samples // 8) * bitrate // sample_rate + padding
+
+        if frame_length <= 4:
+            index += 1
+            continue
+
+        seconds += samples / sample_rate
+        index += frame_length
+
+    return seconds
 
 
-def synthesize_with_retry(text: str, attempts: int = 3) -> bytes:
+async def synthesize(text: str, voice: str, rate: str) -> tuple[bytes, float]:
+    """يولّد المقطع ويعيد (البايتات، المدة بالثواني)."""
+    communicate = edge_tts.Communicate(text, voice, rate=rate)
+
+    audio = bytearray()
+
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            audio.extend(chunk["data"])
+
+    data = bytes(audio)
+
+    return data, mp3_duration(data)
+
+
+async def synthesize_with_retry(text: str, voice: str, rate: str, attempts: int = 3) -> tuple[bytes, float]:
+    last_error: Exception | None = None
+
     for attempt in range(1, attempts + 1):
         try:
-            return synthesize(text)
+            return await synthesize(text, voice, rate)
         except Exception as error:  # الشبكة قد تنقطع أو تحدّ الطلبات
+            last_error = error
             if attempt == attempts:
-                raise
-            print(f"  محاولة {attempt} فشلت ({error}), إعادة المحاولة…")
+                break
+            print(f"  محاولة {attempt} فشلت ({type(error).__name__}), إعادة المحاولة…")
             time.sleep(3)
 
-    raise RuntimeError("unreachable")
+    raise RuntimeError(f"فشل التوليد: {last_error}")
 
 
-def main() -> None:
+async def list_voices() -> None:
+    voices = await edge_tts.list_voices()
+    for voice in sorted((v for v in voices if v["Locale"].startswith("ar-")), key=lambda v: v["ShortName"]):
+        print(f'{voice["ShortName"]:28} {voice["Gender"]:7} {voice["Locale"]}')
+
+
+async def main() -> None:
+    if "--list-voices" in sys.argv:
+        await list_voices()
+        return
+
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
     force = "--force" in sys.argv
+    voice = option("--voice", DEFAULT_VOICE)
+    rate = option("--rate", DEFAULT_RATE)
+
+    print(f"الصوت: {voice}   السرعة: {rate}")
 
     for name, text in PHRASES.items():
         target = OUTPUT_DIR / f"{name}.mp3"
@@ -75,15 +158,20 @@ def main() -> None:
             print(f"{target.name}: موجود مسبقاً — تم تجاوزه")
             continue
 
-        audio = synthesize_with_retry(text)
+        audio, duration = await synthesize_with_retry(text, voice, rate)
 
         if len(audio) < 1000:
             raise RuntimeError(f"ملف قصير جداً لـ {name}: {len(audio)} bytes")
 
         target.write_bytes(audio)
-        print(f"{target.name}: {len(audio)} bytes")
-        time.sleep(2)
+        print(f"{target.name}: {len(audio)} bytes — {duration:.1f} ثانية")
+        time.sleep(1)
 
 
 if __name__ == "__main__":
-    main()
+    # منع تكرار توليد الملفات دون تغيير
+    if os.environ.get("CI"):
+        print("تم التشغيل في CI — لن يتم توليد أي ملف.", file=sys.stderr)
+        sys.exit(0)
+
+    asyncio.run(main())
