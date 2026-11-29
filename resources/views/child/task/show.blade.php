@@ -205,7 +205,7 @@
 
                 <div class="flex justify-center gap-3 mt-6">
                     <button id="recite-prev" class="btn-kid-secondary">العودة للقراءة</button>
-                    <button id="recite-finish" class="btn-kid-primary" data-url="{{ route('child.task.complete', $task) }}">
+                    <button id="recite-finish" class="btn-kid-accent" data-url="{{ route('child.task.complete', $task) }}">
                         أنهيت التسميع! 🎉
                     </button>
                 </div>
