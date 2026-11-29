@@ -19,7 +19,7 @@
                 </div>
                 <div class="text-center">
                     <p class="text-child-sky text-sm">النقاط</p>
-                    <p class="text-3xl font-bold text-rosookh-blush">{{ $childProfile->total_points ?? 0 }}</p>
+                    <p class="text-3xl font-bold text-rosookh-primary">{{ $childProfile->total_points ?? 0 }}</p>
                 </div>
             </div>
 
@@ -30,12 +30,12 @@
                     <span>{{ round($levelProgress) }}%</span>
                 </div>
                 <div class="w-full h-4 bg-rosookh-primary/20 rounded-full overflow-hidden">
-                    <div class="h-full bg-gradient-to-r from-rosookh-primary to-rosookh-blush rounded-full transition-all duration-700" style="width: {{ $levelProgress }}%"></div>
+                    <div class="h-full bg-gradient-to-r from-rosookh-primary to-rosookh-leaf rounded-full transition-all duration-700" style="width: {{ $levelProgress }}%"></div>
                 </div>
             </div>
 
             <!-- Next Reward Preview -->
-            <div class="p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-blush/10 rounded-xl">
+            <div class="p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-bgDeep rounded-xl">
                 <p class="text-child-sky text-sm mb-2">المكافأة التالية:</p>
                 <div class="flex items-center justify-center gap-4">
                     @php
@@ -87,7 +87,7 @@
             @if ($recentBadges->isNotEmpty())
                 <div class="space-y-3">
                     @foreach ($recentBadges as $badge)
-                        <div class="flex items-center gap-4 p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-blush/10 rounded-xl border border-rosookh-primary/20">
+                        <div class="flex items-center gap-4 p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-bgDeep rounded-xl border border-rosookh-primary/20">
                             <span class="text-3xl">{{ $badge->icon }}</span>
                             <div class="flex-1">
                                 <p class="font-medium text-rosookh-primary">{{ $badge->title }}</p>
@@ -106,7 +106,7 @@
         </div>
 
         <!-- Companion Message -->
-        <div class="bg-gradient-to-r from-child-sky/20 to-rosookh-blush/20 rounded-2xl p-6 text-center border border-child-sky/30">
+        <div class="bg-gradient-to-r from-child-sky/20 to-rosookh-secondary rounded-2xl p-6 text-center border border-child-sky/30">
             <span class="text-4xl block mb-2">🌱</span>
             <p class="text-rosookh-primary font-medium text-lg">"كل نجمة تجمعها تقربك من هدفك!"</p>
             <p class="text-child-sky text-sm mt-1">أنا فخور بك جداً 💚</p>

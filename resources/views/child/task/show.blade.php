@@ -75,8 +75,8 @@
                 <span class="block text-sm font-bold text-rosookh-text">اقرأ</span>
                 <span class="block text-xs text-rosookh-textMuted">مع الشيخ</span>
             </button>
-            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-blush/35" data-step="3">
-                <span class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-rosookh-blush/10 text-rosookh-blush">
+            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-primary/25" data-step="3">
+                <span class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-rosookh-creamSoft text-rosookh-primary">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"/></svg>
                 </span>
                 <span class="block text-sm font-bold text-rosookh-text">سمّع</span>
@@ -112,7 +112,7 @@
                     <p class="text-xs text-child-sky mt-4">القارئ: <span id="listen-reciter">{{ $reciterName }}</span></p>
 
                     @if (! $defaultAudio)
-                        <p class="text-sm text-rosookh-blush mt-3">لا يوجد صوت محمّل لهذه الآيات — يمكنك القراءة والتسميع مباشرة.</p>
+                        <p class="text-sm text-rosookh-primary mt-3">لا يوجد صوت محمّل لهذه الآيات — يمكنك القراءة والتسميع مباشرة.</p>
                     @endif
                 </div>
 
@@ -161,35 +161,35 @@
             <div id="step-3" class="step-panel hidden">
                 <div class="text-center mb-6">
                     <p class="text-child-sky text-lg mb-2">الآن سمّع الآيات بالميكروفون</p>
-                    <p class="text-rosookh-blush text-sm">اضغط المايك واتلُ بصوت واضح — كل كلمة تصيبها تظهر أمامك</p>
+                    <p class="text-rosookh-primary text-sm">اضغط المايك واتلُ بصوت واضح — كل كلمة تصيبها تظهر أمامك</p>
                     <p class="text-xs text-rosookh-textMuted mt-2">قيّمت <span id="rated-count">0</span> من {{ $taskAyahs->count() }}</p>
                 </div>
 
-                <div id="mic-support" class="hidden mb-4 rounded-xl border-2 border-rosookh-blush/40 bg-rosookh-blush/10 p-3 text-sm text-rosookh-blush"></div>
+                <div id="mic-support" class="hidden mb-4 rounded-xl border-2 border-rosookh-primary/30 bg-rosookh-secondary p-3 text-sm text-rosookh-primary"></div>
 
-                <div class="bg-rosookh-blush/10 rounded-2xl p-4 mb-4 text-center">
+                <div class="bg-rosookh-secondary rounded-2xl p-4 mb-4 text-center">
                     <div class="flex items-center justify-center gap-4">
-                        <button id="recite-mic" type="button" class="w-16 h-16 rounded-full bg-rosookh-blush text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
+                        <button id="recite-mic" type="button" class="w-16 h-16 rounded-full bg-rosookh-primary text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
                             <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
                         </button>
                         <div class="text-right">
-                            <p class="font-medium text-rosookh-blush" id="mic-state">اضغط المايك للبدء</p>
+                            <p class="font-medium text-rosookh-primary" id="mic-state">اضغط المايك للبدء</p>
                             <p class="text-xs text-child-sky">أنا أسمعك وأتحقق من كل كلمة</p>
                         </div>
                     </div>
                     <p id="mic-heard" class="mt-3 text-sm text-rosookh-textMuted min-h-[1.5rem]"></p>
-                    <p id="mic-alert" class="hidden mt-2 rounded-xl border border-rosookh-blush/50 bg-rosookh-blush/10 px-3 py-2 text-sm text-rosookh-blush"></p>
+                    <p id="mic-alert" class="hidden mt-2 rounded-xl border border-rosookh-primary/40 bg-rosookh-secondary px-3 py-2 text-sm text-rosookh-primary"></p>
                 </div>
 
                 <div class="space-y-3" id="recite-ayahs">
                     @foreach ($taskAyahs as $index => $ayah)
-                        <div class="recite-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-rosookh-blush/20 transition-all" data-ayah-id="{{ $ayah['id'] }}" data-index="{{ $index }}">
+                        <div class="recite-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-rosookh-primary/20 transition-all" data-ayah-id="{{ $ayah['id'] }}" data-index="{{ $index }}">
                             <div class="flex items-center justify-between mb-2">
                                 <span class="text-xs font-medium text-child-sky">آية {{ $ayah['number'] }}</span>
                                 <span class="ayah-mic-status text-xs text-rosookh-textMuted">لم تُسمع بعد</span>
                             </div>
 
-                            <div class="recite-words quran-text-large text-rosookh-text text-center p-4 bg-rosookh-blush/10 rounded-xl cursor-pointer select-none" dir="rtl" data-revealed="false">
+                            <div class="recite-words quran-text-large text-rosookh-text text-center p-4 bg-rosookh-secondary rounded-xl cursor-pointer select-none" dir="rtl" data-revealed="false">
                                 @foreach (preg_split('/\s+/u', trim($ayah['text'])) as $word)
                                     <span class="mic-word is-hidden">{{ $word }}</span>
                                 @endforeach
@@ -203,7 +203,7 @@
                                 </button>
                                 <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-leaf/30 text-rosookh-leaf hover:bg-rosookh-leaf/10 transition-all text-sm" data-rating="perfect" data-ayah-id="{{ $ayah['id'] }}">ممتاز</button>
                                 <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-primary/35 text-rosookh-primary hover:bg-rosookh-primary/10 transition-all text-sm" data-rating="good" data-ayah-id="{{ $ayah['id'] }}">جيد</button>
-                                <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-blush/40 text-rosookh-blush hover:bg-rosookh-blush/10 transition-all text-sm" data-rating="needs_work" data-ayah-id="{{ $ayah['id'] }}">أعيد</button>
+                                <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-border text-rosookh-textMuted hover:bg-rosookh-surface transition-all text-sm" data-rating="needs_work" data-ayah-id="{{ $ayah['id'] }}">أعيد</button>
                             </div>
                         </div>
                     @endforeach
@@ -215,7 +215,7 @@
                         أنهيت التسميع! 🎉
                     </button>
                 </div>
-                <p id="finish-error" class="hidden text-center text-sm text-rosookh-blush mt-3"></p>
+                <p id="finish-error" class="hidden text-center text-sm text-rosookh-primary mt-3"></p>
             </div>
         </div>
     </div>
@@ -236,8 +236,8 @@
                     <p class="text-xl font-bold text-rosookh-primary" id="recap-good">0</p>
                     <p class="text-xs text-rosookh-textMuted">جيد</p>
                 </div>
-                <div class="p-3 rounded-xl bg-rosookh-blush/10">
-                    <p class="text-xl font-bold text-rosookh-blush" id="recap-review">0</p>
+                <div class="p-3 rounded-xl bg-rosookh-secondary">
+                    <p class="text-xl font-bold text-rosookh-primary" id="recap-review">0</p>
                     <p class="text-xs text-rosookh-textMuted">للمراجعة</p>
                 </div>
             </div>
@@ -264,7 +264,7 @@
 
             <div class="flex flex-col gap-2">
                 <a id="next-step-link" href="{{ route('child.dashboard') }}" class="btn-kid-primary">الخطوة التالية</a>
-                <a href="{{ route('child.tree.index') }}" id="tree-link" class="btn-kid-accent hidden">شاهد مراحل شجرتك 🌳</a>
+                <a href="{{ route('child.tree.index') }}" id="tree-link" class="btn-kid-primary hidden">شاهد مراحل شجرتك 🌳</a>
                 <a href="{{ route('child.dashboard') }}" class="btn-kid-secondary">العودة للرئيسية</a>
                 <a href="{{ route('child.rewards.index') }}" class="btn-kid-secondary">مكافآتي</a>
             </div>
@@ -334,7 +334,7 @@
             document.getElementById(`step-${currentStep}`).classList.remove('hidden');
 
             document.querySelectorAll('.step-indicator').forEach(i => {
-                i.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-primary', 'ring-child-sky', 'ring-rosookh-blush');
+                i.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-primary', 'ring-child-sky', 'ring-rosookh-primary');
                 i.classList.add('opacity-75');
             });
             const active = document.querySelector(`.step-indicator[data-step="${currentStep}"]`);
@@ -342,7 +342,7 @@
             active.classList.add('ring-2', 'ring-offset-2');
             if (currentStep === 1) active.classList.add('ring-rosookh-primary');
             if (currentStep === 2) active.classList.add('ring-child-sky');
-            if (currentStep === 3) active.classList.add('ring-rosookh-blush');
+            if (currentStep === 3) active.classList.add('ring-rosookh-primary');
 
             if (currentStep === 2 && !readStartedAt) readStartedAt = Date.now();
 
@@ -449,7 +449,7 @@
         function resetAyahPlayButtons() {
             document.querySelectorAll('.read-play-btn, .recite-play').forEach(btn => {
                 if (btn.dataset.audio) btn.innerHTML = AYAH_PLAY_ICON;
-                btn.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-blush');
+                btn.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-primary');
             });
             ayahPlayBtn = null;
         }
@@ -478,7 +478,7 @@
             audio.src = url;
             audio.play().then(() => {
                 btn.innerHTML = AYAH_STOP_ICON;
-                btn.classList.add('ring-2', 'ring-offset-2', 'ring-rosookh-blush');
+                btn.classList.add('ring-2', 'ring-offset-2', 'ring-rosookh-primary');
                 ayahPlayBtn = btn;
             }).catch(err => console.error('audio', err));
         }
@@ -604,7 +604,7 @@
             const box = boxByIndex[ayahIndex];
             if (!box || box.dataset.done === 'true') return;
             box.dataset.done = 'true';
-            box.classList.remove('border-rosookh-blush/20');
+            box.classList.remove('border-rosookh-primary/20');
             box.classList.add('border-rosookh-leaf/60');
             box.querySelectorAll('.mic-word').forEach(w => w.classList.remove('is-hidden'));
 
@@ -682,8 +682,8 @@
 
             recognition.onstart = () => {
                 micState.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح 🎤';
-                micBtn.classList.remove('bg-rosookh-blush');
-                micBtn.classList.add('bg-rosookh-blush');
+                micBtn.classList.remove('bg-rosookh-primary');
+                micBtn.classList.add('bg-rosookh-primary');
             };
 
             recognition.onresult = (event) => {
@@ -746,8 +746,8 @@
                 recognition = null;
             }
 
-            micBtn.classList.remove('bg-rosookh-blush');
-            micBtn.classList.add('bg-rosookh-blush');
+            micBtn.classList.remove('bg-rosookh-primary');
+            micBtn.classList.add('bg-rosookh-primary');
 
             if (!allRecited) {
                 micState.textContent = 'اضغط المايك للبدء';
@@ -786,14 +786,14 @@
                 ratings[ayahId] = rating;
 
                 document.querySelectorAll(`.recite-rating[data-ayah-id="${ayahId}"]`).forEach(b => {
-                    b.classList.remove('ring-2', 'ring-offset-2', 'bg-rosookh-leaf/10', 'bg-rosookh-primary/10', 'bg-rosookh-blush/10');
+                    b.classList.remove('ring-2', 'ring-offset-2', 'bg-rosookh-leaf/10', 'bg-rosookh-primary/10', 'bg-rosookh-secondary');
                     b.classList.add('opacity-50');
                 });
                 btn.classList.remove('opacity-50');
                 btn.classList.add('ring-2', 'ring-offset-2');
                 if (rating === 'perfect') btn.classList.add('ring-rosookh-leaf', 'bg-rosookh-leaf/10');
                 if (rating === 'good') btn.classList.add('ring-rosookh-primary', 'bg-rosookh-primary/10');
-                if (rating === 'needs_work') btn.classList.add('ring-rosookh-blush', 'bg-rosookh-blush/10');
+                if (rating === 'needs_work') btn.classList.add('ring-rosookh-primary', 'bg-rosookh-secondary');
 
                 ratedCount.textContent = Object.keys(ratings).length;
             });

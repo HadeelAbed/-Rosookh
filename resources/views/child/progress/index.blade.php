@@ -21,7 +21,7 @@
                 <p class="text-xs text-rosookh-textMuted mt-1">أيام متتالية 🔥</p>
             </div>
             <div class="card p-4 text-center">
-                <p class="text-3xl font-bold text-rosookh-blush">{{ $completedAyahs }}</p>
+                <p class="text-3xl font-bold text-rosookh-primary">{{ $completedAyahs }}</p>
                 <p class="text-xs text-rosookh-textMuted mt-1">آيات سمّعتها ✓</p>
             </div>
             <div class="card p-4 text-center">

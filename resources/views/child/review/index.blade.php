@@ -7,7 +7,7 @@
             <div class="flex flex-wrap justify-center gap-2 mt-3 text-xs">
                 <span class="chip" id="remaining-chip">{{ $reviews->count() }} آية مستحقة</span>
                 @if ($overdueCount > 0)
-                    <span class="chip text-rosookh-blush">{{ $overdueCount }} متأخرة</span>
+                    <span class="chip text-rosookh-primary">{{ $overdueCount }} متأخرة</span>
                 @endif
                 <span class="chip">⭐ {{ $totalStars }} نجمة</span>
             </div>
@@ -36,11 +36,11 @@
                             {{ $ayah->surah?->name_ar }} · آية {{ $ayah->number_in_surah }}
                         </span>
                         @if ($review->isOverdue())
-                            <span class="text-xs text-rosookh-blush">مستحقة من {{ $review->due_date->translatedFormat('j F') }}</span>
+                            <span class="text-xs text-rosookh-primary">مستحقة من {{ $review->due_date->translatedFormat('j F') }}</span>
                         @endif
                     </div>
 
-                    <div class="review-text quran-text-large text-rosookh-text text-center p-4 bg-rosookh-blush/10 rounded-xl cursor-pointer select-none" data-revealed="false">
+                    <div class="review-text quran-text-large text-rosookh-text text-center p-4 bg-rosookh-secondary rounded-xl cursor-pointer select-none" data-revealed="false">
                         <span class="review-body blur-sm">{{ $ayah->text_uthmani }}</span>
                         <span class="review-reveal-note block text-xs text-rosookh-textMuted mt-2">اقرأها من حفظك ثم اضغط لكشفها</span>
                     </div>
@@ -52,7 +52,7 @@
                         <button type="button" class="review-rate btn-kid-secondary" data-rating="2">أعيدها</button>
                         <button type="button" class="review-rate btn-kid-secondary" data-rating="3">صعبة</button>
                         <button type="button" class="review-rate btn-kid-primary" data-rating="4">جيدة</button>
-                        <button type="button" class="review-rate btn-kid-accent" data-rating="5">سهلة</button>
+                        <button type="button" class="review-rate btn-kid-primary" data-rating="5">سهلة</button>
                     </div>
                 </div>
             @endforeach

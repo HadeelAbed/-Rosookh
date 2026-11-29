@@ -33,7 +33,7 @@
             </div>
             <div class="card p-4">
                 <p class="text-rosookh-textMuted text-sm">مراجعات متأخرة</p>
-                <p class="text-2xl font-bold text-rosookh-blush">{{ $overdueReviews }}</p>
+                <p class="text-2xl font-bold text-rosookh-primary">{{ $overdueReviews }}</p>
             </div>
         </div>
 
@@ -44,7 +44,7 @@
         @endif
 
         @if ($errors->any())
-            <div class="p-3 rounded-xl border border-rosookh-blush/30 bg-rosookh-blush/10 text-sm text-rosookh-blush" role="alert">
+            <div class="p-3 rounded-xl border border-rosookh-blush/30 bg-rosookh-blush/10 text-sm text-rosookh-primary" role="alert">
                 {{ $errors->first() }}
             </div>
         @endif
@@ -138,7 +138,7 @@
                                     @if($session->type === 'memorize') bg-rosookh-sage/12 text-rosookh-sage
                                     @elseif($session->type === 'recite') bg-rosookh-leaf/15 text-rosookh-leaf
                                     @elseif($session->type === 'review') bg-rosookh-primary/15 text-rosookh-primary
-                                    @else bg-rosookh-blush/15 text-rosookh-blush @endif">
+                                    @else bg-rosookh-blush/15 text-rosookh-primary @endif">
                                     @if($session->type === 'memorize')
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"></path></svg>
                                     @elseif($session->type === 'recite')
@@ -240,7 +240,7 @@
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-3">
                                         <span class="px-2 py-1 text-xs font-bold rounded-full
-                                            @if($review->isOverdue()) bg-rosookh-blush/15 text-rosookh-blush
+                                            @if($review->isOverdue()) bg-rosookh-blush/15 text-rosookh-primary
                                             @else bg-rosookh-primary/15 text-rosookh-primary @endif">
                                             {{ $review->isOverdue() ? 'متأخرة' : 'مستحقة' }}
                                         </span>
@@ -268,7 +268,7 @@
                 @if ($childAchievements->isNotEmpty())
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         @foreach ($childAchievements as $achievement)
-                            <div class="p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-blush/10 rounded-xl border border-rosookh-primary/20">
+                            <div class="p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-bgDeep rounded-xl border border-rosookh-primary/20">
                                 <div class="flex items-center gap-3">
                                     <span class="text-3xl">{{ $achievement->icon }}</span>
                                     <div>
