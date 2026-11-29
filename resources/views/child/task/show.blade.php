@@ -61,20 +61,20 @@
         </div>
 
         <div class="grid grid-cols-3 gap-3" id="step-indicators">
-            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-rosookh-surface/60 border-child-orange/30 text-child-orange" data-step="1">
+            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-child-orange/35" data-step="1">
                 <span class="text-3xl block mb-1">🎧</span>
-                <span class="text-sm font-medium">استمع</span>
-                <span class="text-xs opacity-60">للشيخ</span>
+                <span class="text-sm font-bold text-rosookh-text">استمع</span>
+                <span class="text-xs text-rosookh-textMuted">للشيخ</span>
             </button>
-            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-rosookh-surface/60 border-child-sky/30 text-child-sky" data-step="2">
+            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-child-sky/35" data-step="2">
                 <span class="text-3xl block mb-1">📖</span>
-                <span class="text-sm font-medium">اقرأ</span>
-                <span class="text-xs opacity-60">مع الشيخ</span>
+                <span class="text-sm font-bold text-rosookh-text">اقرأ</span>
+                <span class="text-xs text-rosookh-textMuted">مع الشيخ</span>
             </button>
-            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-rosookh-surface/60 border-child-pink/30 text-child-pink" data-step="3">
+            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-child-pink/35" data-step="3">
                 <span class="text-3xl block mb-1">🎤</span>
-                <span class="text-sm font-medium">سمّع</span>
-                <span class="text-xs opacity-60">لوحدك</span>
+                <span class="text-sm font-bold text-rosookh-text">سمّع</span>
+                <span class="text-xs text-rosookh-textMuted">لوحدك</span>
             </button>
         </div>
 
@@ -329,10 +329,10 @@
 
             document.querySelectorAll('.step-indicator').forEach(i => {
                 i.classList.remove('ring-2', 'ring-offset-2', 'ring-child-orange', 'ring-child-sky', 'ring-child-pink');
-                i.classList.add('opacity-60');
+                i.classList.add('opacity-75');
             });
             const active = document.querySelector(`.step-indicator[data-step="${currentStep}"]`);
-            active.classList.remove('opacity-60');
+            active.classList.remove('opacity-75');
             active.classList.add('ring-2', 'ring-offset-2');
             if (currentStep === 1) active.classList.add('ring-child-orange');
             if (currentStep === 2) active.classList.add('ring-child-sky');

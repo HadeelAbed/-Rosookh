@@ -23,9 +23,9 @@
   --color-rosookh-blush: #C9775C;
 
   --color-adult-accent: #2F7D6B;
-  --color-child-orange: #C57C45;
+  --color-child-orange: #E1A055;
   --color-child-sky: #2F7D6B;
-  --color-child-pink: #E7A78D;
+  --color-child-pink: #DD8C6E;
   --color-parent-purple: #6C5BC7;
   --color-admin-dark: #F7FBF9;
 
@@ -144,9 +144,9 @@
 .btn-kid-primary {
   background-color: var(--color-child-orange);
   color: var(--color-rosookh-ink);
-  box-shadow: 0 10px 24px -14px rgba(201, 178, 122, 0.85);
+  box-shadow: 0 12px 26px -16px rgba(225, 160, 85, 0.9);
 }
-.btn-kid-primary:hover { background-color: var(--color-rosookh-primaryDeep); }
+.btn-kid-primary:hover { background-color: #D28B3E; color: var(--color-rosookh-ink); }
 
 .btn-kid-secondary {
   background-color: var(--color-rosookh-surface2);
@@ -159,7 +159,7 @@
   background-color: var(--color-child-pink);
   color: var(--color-rosookh-ink);
 }
-.btn-kid-accent:hover { background-color: #DE9B80; }
+.btn-kid-accent:hover { background-color: #D07A5B; color: var(--color-rosookh-ink); }
 
 /* ---------- Inputs ---------- */
 .input {

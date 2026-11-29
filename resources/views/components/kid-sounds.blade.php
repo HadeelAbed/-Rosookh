@@ -77,58 +77,84 @@
 
     const play = (group) => playFile(pick(group));
 
-    const welcome = () => {
-        if (!config.welcome || muted) return;
-
-        // ترحيب واحد لكل جلسة تصفح، حتى لا يتكرر مع كل تنقّل
+    const hasPlayedWelcome = () => {
         try {
-            if (sessionStorage.getItem(WELCOME_KEY) === '1') return;
+            return sessionStorage.getItem(WELCOME_KEY) === '1';
         } catch (error) {
-            // التخزين محجوب — نكمل بدون تذكّر
+            return false;
         }
+    };
 
-        const markPlayed = () => {
-            try {
-                sessionStorage.setItem(WELCOME_KEY, '1');
-            } catch (error) {
-                // تجاهل
-            }
+    const markWelcomePlayed = () => {
+        try {
+            sessionStorage.setItem(WELCOME_KEY, '1');
+        } catch (error) {
+            // التخزين محجوب — لا مشكلة، سنحاول في الصفحة القادمة
+        }
+    };
+
+    /**
+     * يشغّل ملفاً وينتظر حدث «playing» فعلياً.
+     * مهم: منع التنقّل السريع للصفحة كان يوقف الصوت، ولا نعتبره مشغّلاً إلا إذا بدأ فعلاً.
+     */
+    const playAndWait = (src) => new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok) => {
+            if (settled) return;
+            settled = true;
+            resolve(ok);
         };
 
         try {
-            const audio = new Audio(config.welcome);
+            const audio = new Audio(src);
             audio.preload = 'auto';
             audio.volume = 0.9;
+            audio.addEventListener('playing', () => finish(true), { once: true });
+            audio.addEventListener('error', () => finish(false), { once: true });
+
             const attempt = audio.play();
 
-            if (attempt && typeof attempt.then === 'function') {
-                attempt.then(markPlayed).catch(() => armFirstInteraction());
-            } else {
-                markPlayed();
+            if (attempt && typeof attempt.catch === 'function') {
+                attempt.catch(() => finish(false));
             }
         } catch (error) {
-            armFirstInteraction();
+            finish(false);
         }
+    });
+
+    let welcomeArmed = false;
+
+    const welcome = () => {
+        if (!config.welcome || muted || hasPlayedWelcome()) return;
+
+        playAndWait(config.welcome).then((played) => {
+            if (played) {
+                markWelcomePlayed();
+            } else {
+                // المتصفح منع التشغيل التلقائي — ننتظر أول تفاعل حقيقي
+                armFirstInteraction();
+            }
+        });
     };
 
     // بعض المتصفحات تمنع الصوت قبل تفاعل المستخدم: نشغّل الترحيب عند أول لمسة
     const armFirstInteraction = () => {
-        if (muted) return;
+        if (muted || welcomeArmed || hasPlayedWelcome()) return;
+        welcomeArmed = true;
 
         const handler = () => {
-            if (muted) return;
             document.removeEventListener('pointerdown', handler);
             document.removeEventListener('keydown', handler);
+            document.removeEventListener('touchstart', handler);
+            welcomeArmed = false;
+
+            if (muted || hasPlayedWelcome()) return;
             welcome();
-            try {
-                sessionStorage.setItem(WELCOME_KEY, '1');
-            } catch (error) {
-                // تجاهل
-            }
         };
 
-        document.addEventListener('pointerdown', handler, { once: true });
-        document.addEventListener('keydown', handler, { once: true });
+        document.addEventListener('pointerdown', handler);
+        document.addEventListener('keydown', handler);
+        document.addEventListener('touchstart', handler, { passive: true });
     };
 
     const syncToggle = () => {
@@ -157,7 +183,14 @@
         syncToggle();
 
         // تأكيد سماعي عند إعادة التشغيل (تفاعل مستخدم مسموح)
-        if (! muted) play('success');
+        if (! muted) {
+            play('success');
+
+            // لو كان الترحيب لم يُشغّل في هذه الجلسة (لأن الأصوات كانت مكتومة) نشغّله الآن
+            if (! hasPlayedWelcome()) {
+                window.setTimeout(welcome, 900);
+            }
+        }
     };
 
     window.KidSounds = {
