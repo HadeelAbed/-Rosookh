@@ -7,7 +7,7 @@
     <title>{{ config('app.name', 'رُسوخ') }} — لوحة الإدارة</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Almarai:wght@300;400;700;800&family=Amiri+Quran&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Alexandria:wght@500;600;700&family=Amiri+Quran&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
@@ -41,7 +41,7 @@
             @foreach ($adminLinks as [$route, $label, $path])
                 @php $active = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route)); @endphp
                 <a href="{{ route($route) }}"
-                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors {{ $active ? 'bg-rosookh-surface text-rosookh-text border border-rosookh-border' : 'text-rosookh-sage border border-transparent hover:bg-white/5 hover:text-rosookh-text' }}">
+                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors {{ $active ? 'bg-rosookh-surface text-rosookh-text border border-rosookh-border' : 'text-rosookh-sage border border-transparent hover:bg-rosookh-bgDeep hover:text-rosookh-text' }}">
                     <svg class="w-5 h-5 {{ $active ? 'text-rosookh-primary' : '' }}" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
                     <span>{{ $label }}</span>
                 </a>
@@ -57,7 +57,7 @@
                 </div>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="w-full text-right px-3 py-2 text-sm text-rosookh-blush rounded-xl hover:bg-white/5">تسجيل الخروج</button>
+                    <button type="submit" class="w-full text-right px-3 py-2 text-sm text-rosookh-blush rounded-xl hover:bg-rosookh-bgDeep">تسجيل الخروج</button>
                 </form>
             </div>
         </aside>

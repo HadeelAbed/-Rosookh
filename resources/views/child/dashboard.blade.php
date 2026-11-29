@@ -169,7 +169,7 @@
                     @foreach ($recentBadges as $badge)
                         <div class="p-4 rounded-xl border border-rosookh-border bg-rosookh-bgDeep/40 text-center">
                             <span class="text-2xl block mb-1.5">{{ $badge->icon }}</span>
-                            <p class="text-xs text-rosookh-creamSoft line-clamp-1">{{ $badge->title }}</p>
+                            <p class="text-xs text-rosookh-text line-clamp-1">{{ $badge->title }}</p>
                         </div>
                     @endforeach
                 </div>
@@ -180,7 +180,7 @@
 
         {{-- رسالة الرفيق --}}
         <div class="card p-6 text-center">
-            <p class="quran-text text-lg text-rosookh-creamSoft">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</p>
+            <p class="quran-text text-lg text-rosookh-text">وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</p>
             <p class="text-xs text-rosookh-textMuted mt-2">صديقك الصغير يشجعك دائماً</p>
         </div>
     </div>

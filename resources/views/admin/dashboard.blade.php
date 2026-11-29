@@ -30,7 +30,7 @@
                                 <?php $count = $usersByType[$type] ?? 0; $percent = $totalUsers > 0 ? ($count / $totalUsers) * 100 : 0; ?>
                                 <div class="h-full bg-rosookh-primary rounded-full" style="width: {{ $percent }}%"></div>
                             </div>
-                            <span class="w-10 text-xs font-semibold text-rosookh-creamSoft text-left">{{ $count }}</span>
+                            <span class="w-10 text-xs font-semibold text-rosookh-text text-left">{{ $count }}</span>
                         </div>
                     @endforeach
                 </div>

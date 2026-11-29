@@ -128,7 +128,7 @@
                             <!-- Actions -->
                             <div class="flex flex-col items-end gap-3">
                             <div class="flex items-center gap-2">
-                                <button class="review-play-btn p-2 rounded-lg bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-rosookh-ink transition-colors text-rosookh-text"
+                                <button class="review-play-btn p-2 rounded-lg bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-white transition-colors text-rosookh-text"
                                         data-ayah-id="{{ $review->ayah_id }}"
                                         aria-label="استمع للآية">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5zm14 14H5V7h14v12z"></path></svg>
@@ -257,7 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         playingBtn.innerHTML = playingBtn.dataset.playIcon;
         playingBtn.setAttribute('aria-label', 'استمع للآية');
-        playingBtn.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-primary', 'bg-rosookh-primary', 'text-rosookh-ink');
+        playingBtn.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-primary', 'bg-rosookh-primary', 'text-white');
         playingBtn = null;
     }
 

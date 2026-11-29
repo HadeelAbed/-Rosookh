@@ -46,7 +46,7 @@
                     </div>
 
                     <div class="flex flex-wrap justify-center gap-2 mt-3 review-rate-group">
-                        <button type="button" class="review-play p-2 rounded-xl bg-child-sky text-rosookh-ink" data-ayah-id="{{ $ayah->id }}" aria-label="استمع للآية">
+                        <button type="button" class="review-play p-2 rounded-xl bg-child-sky text-white" data-ayah-id="{{ $ayah->id }}" aria-label="استمع للآية">
                             <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                         </button>
                         <button type="button" class="review-rate btn-kid-secondary" data-rating="2">أعيدها</button>

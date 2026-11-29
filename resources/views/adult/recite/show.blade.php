@@ -92,7 +92,7 @@
 
                         <!-- Audio Player -->
                         <div class="flex items-center justify-center gap-4 mb-6">
-                            <button class="recite-play-btn p-3 rounded-full bg-rosookh-primary text-rosookh-ink hover:bg-rosookh-primary/90 transition-colors shadow-lg"
+                            <button class="recite-play-btn p-3 rounded-full bg-rosookh-primary text-white hover:bg-rosookh-primary/90 transition-colors shadow-lg"
                                     data-ayah-id="{{ $ayah->id }}"
                                     aria-label="استمع للآية">
                                 <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
@@ -558,7 +558,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!btn) return;
 
         btn.classList.toggle('bg-rosookh-blush', active);
-        btn.classList.toggle('text-rosookh-ink', active);
+        btn.classList.toggle('text-white', active);
         btn.classList.toggle('bg-rosookh-blush/15', !active);
         btn.classList.toggle('text-rosookh-blush', !active);
     }

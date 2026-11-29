@@ -96,12 +96,12 @@
 
                         <!-- Audio Controls -->
                         <div class="flex items-center justify-center gap-4 mb-6">
-                            <button class="ayah-play-btn p-3 rounded-full bg-rosookh-primary text-rosookh-ink hover:bg-rosookh-primary/90 transition-colors shadow-lg"
+                            <button class="ayah-play-btn p-3 rounded-full bg-rosookh-primary text-white hover:bg-rosookh-primary/90 transition-colors shadow-lg"
                                     data-ayah-id="{{ $ayah->id }}"
                                     aria-label="تشغيل الآية">
                                 <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                             </button>
-                            <button class="ayah-repeat-btn p-3 rounded-full bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-rosookh-ink transition-colors"
+                            <button class="ayah-repeat-btn p-3 rounded-full bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-white transition-colors"
                                     data-ayah-id="{{ $ayah->id }}"
                                     aria-label="تكرار 3 مرات">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
@@ -304,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
         nextBtn.setAttribute('aria-label', isLast ? 'إنهاء الجلسة' : 'التالية');
         nextBtn.title = isLast ? 'أنجزت الآيات — إنهاء الجلسة' : 'الآية التالية';
         nextBtn.classList.toggle('bg-rosookh-leaf', isLast);
-        nextBtn.classList.toggle('text-rosookh-ink', isLast);
+        nextBtn.classList.toggle('text-white', isLast);
         nextBtn.classList.toggle('bg-rosookh-border', !isLast);
 
         // Hide all slides, show current

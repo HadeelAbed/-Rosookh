@@ -144,7 +144,7 @@
                              data-ayah-id="{{ $ayah->id }}">
                         <!-- Ayah Number -->
                         @if ($ayah->sajdah)
-                            <div class="absolute -top-2 -left-2 w-6 h-6 bg-rosookh-leaf text-rosookh-ink text-xs rounded-full flex items-center justify-center" title="سجدة">
+                            <div class="absolute -top-2 -left-2 w-6 h-6 bg-rosookh-leaf text-white text-xs rounded-full flex items-center justify-center" title="سجدة">
                                 ۩
                             </div>
                         @endif
@@ -168,13 +168,13 @@
 
                             <!-- Actions -->
                             <div class="flex flex-col gap-1 md:flex-row md:items-center">
-                                <button class="ayah-mic-btn p-2 rounded-full bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-rosookh-ink transition-colors text-rosookh-text"
+                                <button class="ayah-mic-btn p-2 rounded-full bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-white transition-colors text-rosookh-text"
                                         data-ayah-number="{{ $ayah->number_in_surah }}"
                                         title="سمّع هذه الآية بصوتك"
                                         aria-label="سمّع الآية {{ $ayah->number_in_surah }} بالميكروفون">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
                                 </button>
-                                <button class="ayah-audio-btn p-2 rounded-full bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-rosookh-ink transition-colors text-rosookh-text"
+                                <button class="ayah-audio-btn p-2 rounded-full bg-rosookh-secondary/50 hover:bg-rosookh-primary hover:text-white transition-colors text-rosookh-text"
                                         data-ayah-id="{{ $ayah->id }}"
                                         aria-label="تشغيل الآية">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5zm14 14H5V7h14v12z"></path></svg>
@@ -380,14 +380,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Stop current
                     if (currentBtn) {
                         currentBtn.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5zm14 14H5V7h14v12z"></path></svg>';
-                        currentBtn.classList.remove('bg-rosookh-primary', 'text-rosookh-ink');
+                        currentBtn.classList.remove('bg-rosookh-primary', 'text-white');
                     }
 
                     audio.src = data.file_path;
                     await audio.play();
 
                     btn.innerHTML = '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg>';
-                    btn.classList.add('bg-rosookh-primary', 'text-rosookh-ink');
+                    btn.classList.add('bg-rosookh-primary', 'text-white');
                     btn.setAttribute('aria-label', 'إيقاف الآية');
                     currentBtn = btn;
 
@@ -398,7 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     audio.onended = () => {
                         btn.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5zm14 14H5V7h14v12z"></path></svg>';
-                        btn.classList.remove('bg-rosookh-primary', 'text-rosookh-ink');
+                        btn.classList.remove('bg-rosookh-primary', 'text-white');
                         btn.setAttribute('aria-label', 'تشغيل الآية');
                         btn.closest('.ayah-item')?.classList.remove('is-reciting');
                         currentBtn = null;
@@ -444,7 +444,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         toast.textContent = message;
         toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full text-sm shadow-lg transition-opacity duration-200 ' +
-            (isError ? 'bg-red-600 text-white' : 'bg-rosookh-primary text-rosookh-ink');
+            (isError ? 'bg-red-600 text-white' : 'bg-rosookh-primary text-white');
         toast.style.opacity = '1';
 
         clearTimeout(bookmarkToastTimer);
@@ -496,7 +496,7 @@ document.addEventListener('DOMContentLoaded', () => {
         audio.currentTime = 0;
         if (currentBtn) {
             currentBtn.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5zm14 14H5V7h14v12z"></path></svg>';
-            currentBtn.classList.remove('bg-rosookh-primary', 'text-rosookh-ink');
+            currentBtn.classList.remove('bg-rosookh-primary', 'text-white');
             currentBtn = null;
         }
     });
@@ -596,7 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
         audio.currentTime = 0;
         if (currentBtn) {
             currentBtn.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2V7a2 2 0 00-2-2H5zm14 14H5V7h14v12z"></path></svg>';
-            currentBtn.classList.remove('bg-rosookh-primary', 'text-rosookh-ink');
+            currentBtn.classList.remove('bg-rosookh-primary', 'text-white');
             currentBtn.setAttribute('aria-label', 'تشغيل الآية');
             currentBtn.closest('.ayah-item')?.classList.remove('is-reciting');
             currentBtn = null;

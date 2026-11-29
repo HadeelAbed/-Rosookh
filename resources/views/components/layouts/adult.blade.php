@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://verses.quran.com" crossorigin>
     <link rel="dns-prefetch" href="https://verses.quran.com">
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Almarai:wght@300;400;700;800&family=Amiri+Quran&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Alexandria:wght@500;600;700&family=Amiri+Quran&display=swap" rel="stylesheet">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('styles')
@@ -48,17 +48,17 @@
                     </a>
 
                     <details class="relative">
-                        <summary class="flex items-center gap-2 cursor-pointer list-none px-2 py-1 rounded-xl hover:bg-white/5">
+                        <summary class="flex items-center gap-2 cursor-pointer list-none px-2 py-1 rounded-xl hover:bg-rosookh-bgDeep">
                             <span class="w-8 h-8 rounded-full bg-rosookh-surface2 border border-rosookh-border flex items-center justify-center text-sm font-bold text-rosookh-primary">{{ mb_substr(Auth::user()->name, 0, 1) }}</span>
-                            <span class="hidden sm:block text-sm text-rosookh-creamSoft">{{ Auth::user()->name }}</span>
+                            <span class="hidden sm:block text-sm text-rosookh-text">{{ Auth::user()->name }}</span>
                             <svg class="w-4 h-4 text-rosookh-textMuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                         </summary>
                         <div class="absolute left-0 mt-2 w-48 card p-1.5 z-50">
-                            <a href="{{ route('profile.edit') }}" class="block px-3 py-2 text-sm text-rosookh-creamSoft rounded-lg hover:bg-white/5">الملف الشخصي</a>
-                            <a href="{{ route('adult.settings.index') }}" class="block px-3 py-2 text-sm text-rosookh-creamSoft rounded-lg hover:bg-white/5">الإعدادات</a>
+                            <a href="{{ route('profile.edit') }}" class="block px-3 py-2 text-sm text-rosookh-text rounded-lg hover:bg-rosookh-bgDeep">الملف الشخصي</a>
+                            <a href="{{ route('adult.settings.index') }}" class="block px-3 py-2 text-sm text-rosookh-text rounded-lg hover:bg-rosookh-bgDeep">الإعدادات</a>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
-                                <button type="submit" class="w-full text-right px-3 py-2 text-sm text-rosookh-blush rounded-lg hover:bg-white/5">تسجيل الخروج</button>
+                                <button type="submit" class="w-full text-right px-3 py-2 text-sm text-rosookh-blush rounded-lg hover:bg-rosookh-bgDeep">تسجيل الخروج</button>
                             </form>
                         </div>
                     </details>

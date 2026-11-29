@@ -11,7 +11,7 @@
 
 <article class="ayah-component p-4 hover:bg-rosookh-secondary/30 transition-colors relative {{ $clickable ? 'cursor-pointer' : '' }}"{{ $dataAttrs }}>
     @if ($ayah->sajdah)
-        <div class="absolute -top-2 -left-2 w-6 h-6 bg-rosookh-leaf text-rosookh-ink text-xs rounded-full flex items-center justify-center" title="سجدة">۩</div>
+        <div class="absolute -top-2 -left-2 w-6 h-6 bg-rosookh-leaf text-white text-xs rounded-full flex items-center justify-center" title="سجدة">۩</div>
     @endif
 
     <div class="flex flex-col md:flex-row md:items-start gap-4">

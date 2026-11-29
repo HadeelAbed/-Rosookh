@@ -173,10 +173,10 @@ document.addEventListener('DOMContentLoaded', () => {
     filterButtons.forEach(btn => {
         btn.addEventListener('click', () => {
             // Update active state
-            filterButtons.forEach(b => b.classList.remove('btn-primary', 'bg-rosookh-primary', 'text-rosookh-ink'));
+            filterButtons.forEach(b => b.classList.remove('btn-primary', 'bg-rosookh-primary', 'text-white'));
             filterButtons.forEach(b => b.classList.add('btn-outline'));
             btn.classList.remove('btn-outline');
-            btn.classList.add('btn-primary', 'bg-rosookh-primary', 'text-rosookh-ink');
+            btn.classList.add('btn-primary', 'bg-rosookh-primary', 'text-white');
 
             if (btn.dataset.filter === 'all') {
                 currentJuz = '';

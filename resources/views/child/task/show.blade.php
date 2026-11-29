@@ -130,7 +130,7 @@
                         <div class="read-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-child-sky/20 text-center transition-all">
                             <p class="quran-text-large text-child-orange mb-2" dir="rtl">{{ $ayah['text'] }}</p>
                             <div class="flex justify-center gap-2">
-                                <button type="button" class="read-play-btn p-2 rounded-full bg-child-sky text-rosookh-ink hover:bg-child-sky/90 transition-colors {{ $ayah['audio'] ? '' : 'opacity-40 cursor-not-allowed' }}"
+                                <button type="button" class="read-play-btn p-2 rounded-full bg-child-sky text-white hover:bg-child-sky/90 transition-colors {{ $ayah['audio'] ? '' : 'opacity-40 cursor-not-allowed' }}"
                                         data-audio="{{ $ayah['audio'] }}" data-number="{{ $ayah['number'] }}" aria-label="استمع للآية {{ $ayah['number'] }}">
                                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                                 </button>
@@ -191,7 +191,7 @@
                             <p class="text-center text-xs text-rosookh-textMuted mt-2">اضغط الآية لكشفها كاملة</p>
 
                             <div class="flex flex-wrap justify-center gap-2 mt-3">
-                                <button type="button" class="recite-play p-2 rounded-xl bg-child-sky text-rosookh-ink hover:bg-child-sky/90 transition-colors {{ $ayah['audio'] ? '' : 'opacity-40 cursor-not-allowed' }}"
+                                <button type="button" class="recite-play p-2 rounded-xl bg-child-sky text-white hover:bg-child-sky/90 transition-colors {{ $ayah['audio'] ? '' : 'opacity-40 cursor-not-allowed' }}"
                                         data-audio="{{ $ayah['audio'] }}" aria-label="استمع للآية {{ $ayah['number'] }}">
                                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                                 </button>

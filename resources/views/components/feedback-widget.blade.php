@@ -3,7 +3,7 @@
 @auth
 <div data-feedback-root>
     <button type="button" data-feedback-open
-            class="fixed {{ $child ? 'bottom-24 md:bottom-6' : 'bottom-6' }} left-4 z-40 inline-flex items-center gap-2 rounded-full bg-rosookh-primary text-rosookh-ink px-4 py-3 shadow-lg hover:bg-rosookh-primary/90 transition-colors"
+            class="fixed {{ $child ? 'bottom-24 md:bottom-6' : 'bottom-6' }} left-4 z-40 inline-flex items-center gap-2 rounded-full bg-rosookh-primary text-white px-4 py-3 shadow-lg hover:bg-rosookh-primary/90 transition-colors"
             aria-haspopup="dialog" aria-controls="feedback-modal">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-1.5 6.5L21 21l-1.4-4.2A8 8 0 104.5 19.6z"/></svg>
         <span class="text-sm font-bold">{{ $child ? 'قل لنا رأيك' : 'رأيك يهمنا' }}</span>
