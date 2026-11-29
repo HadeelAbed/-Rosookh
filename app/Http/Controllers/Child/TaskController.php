@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Child;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ayah;
+use App\Models\AyahTafsir;
 use App\Models\ChildProfile;
 use App\Models\PlanItem;
 use App\Models\Recitation;
@@ -45,7 +46,7 @@ class TaskController extends Controller
         $ayahs = Ayah::where('surah_id', $planItem->surah_id)
             ->whereBetween('number_in_surah', [$planItem->ayah_start, $planItem->ayah_end])
             ->orderBy('number_in_surah')
-            ->with('audioFiles.recitation')
+            ->with('audioFiles.recitation', 'tafsirs')
             ->get();
 
         $defaultReciter = Recitation::where('is_default', true)->value('slug');
@@ -64,6 +65,9 @@ class TaskController extends Controller
             'plan' => $plan,
             'ayahs' => $ayahs,
             'taskAyahs' => $taskAyahs,
+            'ayahTafsirs' => $ayahs->mapWithKeys(fn (Ayah $ayah) => [
+                $ayah->id => $ayah->tafsirFor(AyahTafsir::AUDIENCE_KIDS),
+            ]),
             'startStep' => max(1, min(3, $step)),
             'planProgress' => $plan->getProgressPercent(),
             'reciterName' => Recitation::where('is_default', true)->value('name_ar') ?? 'القارئ',

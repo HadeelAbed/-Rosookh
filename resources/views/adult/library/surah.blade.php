@@ -198,6 +198,8 @@
                                 </button>
                             </div>
                         </div>
+
+                        <x-quran.tafsir :entry="$ayah->tafsirFor('adult')" />
                     </article>
                 @endforeach
             </div>

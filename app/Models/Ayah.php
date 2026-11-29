@@ -62,6 +62,27 @@ class Ayah extends Model
         return $this->hasMany(AudioFile::class);
     }
 
+    public function tafsirs(): HasMany
+    {
+        return $this->hasMany(AyahTafsir::class);
+    }
+
+    /**
+     * تفسير الآية حسب الجمهور: adult للبالغين، kids للأطفال.
+     * إن لم يوجد تفسير للأطفال يُعاد تفسير البالغين مؤقتاً.
+     */
+    public function tafsirFor(string $audience = AyahTafsir::AUDIENCE_ADULT): ?AyahTafsir
+    {
+        $tafsirs = $this->relationLoaded('tafsirs')
+            ? $this->tafsirs
+            : $this->tafsirs()->get();
+
+        return $tafsirs->firstWhere('audience', $audience)
+            ?? ($audience === AyahTafsir::AUDIENCE_KIDS
+                ? $tafsirs->firstWhere('audience', AyahTafsir::AUDIENCE_ADULT)
+                : null);
+    }
+
     public function sessionAyahs(): HasMany
     {
         return $this->hasMany(SessionAyah::class);

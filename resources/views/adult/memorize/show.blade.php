@@ -114,6 +114,8 @@
                             </button>
                         </div>
 
+                        <x-quran.tafsir :entry="$ayah->tafsirFor('adult')" />
+
                         <!-- Actions -->
                         <div class="grid grid-cols-3 gap-3 pt-4 border-t border-rosookh-border/50">
                             <button class="ayah-status-btn btn-secondary text-sm py-2"

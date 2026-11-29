@@ -215,6 +215,7 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
             'ayahs' => Ayah::where('surah_id', $planItem->surah_id)
                 ->whereBetween('number_in_surah', [$planItem->ayah_start, $planItem->ayah_end])
                 ->orderBy('number_in_surah')
+                ->with('tafsirs')
                 ->get(),
             'recitations' => Recitation::active()->get(),
         ]);
@@ -352,7 +353,7 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
     Route::post('library/saved', [SavedAyahController::class, 'toggle'])->name('library.saved.toggle');
     Route::get('library/surah/{surah:number}', fn (Surah $surah) => view('adult.library.surah', [
         'surah' => $surah,
-        'ayahs' => $surah->ayahs()->orderBy('number_in_surah')->get(),
+        'ayahs' => $surah->ayahs()->with('tafsirs')->orderBy('number_in_surah')->get(),
         'recitations' => Recitation::active()->get(),
         'surahs' => Surah::orderBy('number')->get(),
         'savedAyahIds' => SavedAyah::where('user_id', auth()->id())->pluck('ayah_id')->all(),

@@ -136,6 +136,8 @@
                                 </button>
                                 <span class="text-xs text-child-sky self-center">آية {{ $ayah['number'] }}</span>
                             </div>
+
+                            <x-quran.tafsir :entry="$ayahTafsirs[$ayah['id']] ?? null" audience="kids" />
                         </div>
                     @endforeach
                 </div>
