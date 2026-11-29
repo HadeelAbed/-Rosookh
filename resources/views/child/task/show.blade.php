@@ -150,7 +150,7 @@
 
                 <div class="flex justify-center gap-3 mt-6">
                     <button id="read-prev" class="btn-kid-secondary">العودة للاستماع</button>
-                    <button id="read-next" class="btn-kid-accent">
+                    <button id="read-next" class="btn-kid-primary">
                         التالي: سمّع لوحدك
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
                     </button>
@@ -211,7 +211,7 @@
 
                 <div class="flex justify-center gap-3 mt-6">
                     <button id="recite-prev" class="btn-kid-secondary">العودة للقراءة</button>
-                    <button id="recite-finish" class="btn-kid-accent" data-url="{{ route('child.task.complete', $task) }}">
+                    <button id="recite-finish" class="btn-kid-primary" data-url="{{ route('child.task.complete', $task) }}">
                         أنهيت التسميع! 🎉
                     </button>
                 </div>
