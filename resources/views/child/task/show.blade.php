@@ -62,19 +62,25 @@
 
         <div class="grid grid-cols-3 gap-3" id="step-indicators">
             <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-primary/25" data-step="1">
-                <span class="text-3xl block mb-1">🎧</span>
-                <span class="text-sm font-bold text-rosookh-text">استمع</span>
-                <span class="text-xs text-rosookh-textMuted">للشيخ</span>
+                <span class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-rosookh-secondary text-rosookh-primary">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 13v-2a8 8 0 1116 0v2M4 13a2 2 0 012-2h1a1 1 0 011 1v4a1 1 0 01-1 1H6a2 2 0 01-2-2v-2zm16 0a2 2 0 00-2-2h-1a1 1 0 00-1 1v4a1 1 0 001 1h1a2 2 0 002-2v-2z"/></svg>
+                </span>
+                <span class="block text-sm font-bold text-rosookh-text">استمع</span>
+                <span class="block text-xs text-rosookh-textMuted">للشيخ</span>
             </button>
             <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-child-sky/35" data-step="2">
-                <span class="text-3xl block mb-1">📖</span>
-                <span class="text-sm font-bold text-rosookh-text">اقرأ</span>
-                <span class="text-xs text-rosookh-textMuted">مع الشيخ</span>
+                <span class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-rosookh-bgDeep text-child-sky">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.25v13m0-13C10.83 5.48 9.25 5 7.5 5S4.17 5.48 3 6.25v13C4.17 18.48 5.75 18 7.5 18s3.33.48 4.5 1.25m0-13C13.17 5.48 14.75 5 16.5 5c1.75 0 3.33.48 4.5 1.25v13C19.83 18.48 18.25 18 16.5 18c-1.75 0-3.33.48-4.5 1.25"/></svg>
+                </span>
+                <span class="block text-sm font-bold text-rosookh-text">اقرأ</span>
+                <span class="block text-xs text-rosookh-textMuted">مع الشيخ</span>
             </button>
             <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-blush/35" data-step="3">
-                <span class="text-3xl block mb-1">🎤</span>
-                <span class="text-sm font-bold text-rosookh-text">سمّع</span>
-                <span class="text-xs text-rosookh-textMuted">لوحدك</span>
+                <span class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-rosookh-blush/10 text-rosookh-blush">
+                    <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"/></svg>
+                </span>
+                <span class="block text-sm font-bold text-rosookh-text">سمّع</span>
+                <span class="block text-xs text-rosookh-textMuted">لوحدك</span>
             </button>
         </div>
 
