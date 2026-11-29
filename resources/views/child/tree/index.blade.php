@@ -1,10 +1,10 @@
 <x-layouts.child>
     <div class="max-w-2xl mx-auto space-y-6">
         {{-- شجرتي الآن --}}
-        <div class="card rounded-3xl p-6 text-center border-2 border-child-orange/30 bg-gradient-to-b from-child-orange/10 to-transparent">
+        <div class="card rounded-3xl p-6 text-center border-2 border-rosookh-primary/25 bg-gradient-to-b from-rosookh-secondary to-transparent">
             <span class="text-7xl block mb-2" id="tree-stage-emoji">{{ $currentStage['emoji'] ?? '🌱' }}</span>
             <p class="text-xs text-child-sky">شجرتك الآن</p>
-            <h1 class="text-2xl font-heading text-child-orange mt-1">{{ $currentStage['title'] ?? $levelName }}</h1>
+            <h1 class="text-2xl font-heading text-rosookh-primary mt-1">{{ $currentStage['title'] ?? $levelName }}</h1>
             <p class="text-sm text-rosookh-textMuted mt-1 leading-relaxed">{{ $currentStage['note'] ?? '' }}</p>
 
             <div class="mt-4 max-w-xs mx-auto">
@@ -27,7 +27,7 @@
 
         {{-- كيف تكبر الشجرة --}}
         <div class="card rounded-2xl p-5">
-            <h2 class="font-heading text-lg text-child-orange mb-2">كيف تكبر شجرتك؟</h2>
+            <h2 class="font-heading text-lg text-rosookh-primary mb-2">كيف تكبر شجرتك؟</h2>
             <p class="text-sm text-rosookh-textMuted leading-relaxed">
                 كل مهمة تنجزها وكل تسميع تُتمّه يمنحك نقاطاً، وكلما جمعت نقاطاً أكثر كبرت شجرتك وانتقلت للمرحلة التالية.
                 استمع، اقرأ، وسمّع كل يوم — وشجرتك تكبر أمامك 🌳
@@ -36,13 +36,13 @@
 
         {{-- المراحل --}}
         <div class="card rounded-2xl p-5">
-            <h2 class="font-heading text-lg text-child-orange mb-4">مراحل نمو الشجرة</h2>
+            <h2 class="font-heading text-lg text-rosookh-primary mb-4">مراحل نمو الشجرة</h2>
 
             <div class="space-y-3">
                 @foreach ($stages as $stage)
                     <div class="relative flex items-center gap-3 p-3 rounded-2xl border-2 transition-colors
                         {{ $stage['current']
-                            ? 'border-child-orange bg-child-orange/10'
+                            ? 'border-rosookh-primary bg-rosookh-secondary'
                             : ($stage['unlocked']
                                 ? 'border-rosookh-leaf/40 bg-rosookh-leaf/5'
                                 : 'border-rosookh-border bg-rosookh-bgDeep/40 opacity-70') }}"

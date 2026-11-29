@@ -38,19 +38,19 @@
             <div class="flex items-center justify-center gap-3 mb-4">
                 <span class="text-4xl">{{ $task->surah->name_ar === 'الفاتحة' ? '🌟' : ($task->surah->number <= 10 ? '📖' : '📚') }}</span>
                 <div>
-                    <h1 class="text-2xl font-heading text-child-orange">{{ $task->surah->name_ar }}</h1>
+                    <h1 class="text-2xl font-heading text-rosookh-primary">{{ $task->surah->name_ar }}</h1>
                     <p class="text-child-sky">آيات {{ $task->ayah_start }} – {{ $task->ayah_end }}</p>
                 </div>
             </div>
 
             <div class="relative w-32 h-32 mx-auto mb-4">
                 <svg class="w-full h-full transform -rotate-90">
-                    <circle class="text-child-orange/20" cx="64" cy="64" r="58" stroke-width="8" fill="none" stroke="currentColor"></circle>
-                    <circle id="progress-ring" class="text-child-orange" cx="64" cy="64" r="58" stroke-width="8" fill="none" stroke="currentColor"
+                    <circle class="text-rosookh-primary/20" cx="64" cy="64" r="58" stroke-width="8" fill="none" stroke="currentColor"></circle>
+                    <circle id="progress-ring" class="text-rosookh-primary" cx="64" cy="64" r="58" stroke-width="8" fill="none" stroke="currentColor"
                             stroke-dasharray="364" stroke-dashoffset="364" style="transition: stroke-dashoffset 0.5s ease-out;"></circle>
                 </svg>
                 <div class="absolute inset-0 flex items-center justify-center">
-                    <span id="progress-percent" class="text-2xl font-bold text-child-orange">0%</span>
+                    <span id="progress-percent" class="text-2xl font-bold text-rosookh-primary">0%</span>
                 </div>
             </div>
 
@@ -61,7 +61,7 @@
         </div>
 
         <div class="grid grid-cols-3 gap-3" id="step-indicators">
-            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-child-orange/35" data-step="1">
+            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-primary/25" data-step="1">
                 <span class="text-3xl block mb-1">🎧</span>
                 <span class="text-sm font-bold text-rosookh-text">استمع</span>
                 <span class="text-xs text-rosookh-textMuted">للشيخ</span>
@@ -71,7 +71,7 @@
                 <span class="text-sm font-bold text-rosookh-text">اقرأ</span>
                 <span class="text-xs text-rosookh-textMuted">مع الشيخ</span>
             </button>
-            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-child-pink/35" data-step="3">
+            <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-blush/35" data-step="3">
                 <span class="text-3xl block mb-1">🎤</span>
                 <span class="text-sm font-bold text-rosookh-text">سمّع</span>
                 <span class="text-xs text-rosookh-textMuted">لوحدك</span>
@@ -84,18 +84,18 @@
                 <div class="text-center mb-6">
                     <p class="text-child-sky text-lg mb-4">استمع للآيات بتأنٍّ وتدبّر</p>
 
-                    <div class="bg-child-orange/10 rounded-2xl p-6">
+                    <div class="bg-rosookh-secondary rounded-2xl p-6">
                         <div class="flex items-center justify-center gap-4 mb-4">
-                            <button id="listen-play-btn" class="w-16 h-16 rounded-full bg-child-orange text-rosookh-ink flex items-center justify-center shadow-lg hover:bg-child-orange/90 transition-transform hover:scale-105 active:scale-95" aria-label="تشغيل">
+                            <button id="listen-play-btn" class="w-16 h-16 rounded-full bg-rosookh-primary text-white flex items-center justify-center shadow-lg hover:bg-rosookh-primary/90 transition-transform hover:scale-105 active:scale-95" aria-label="تشغيل">
                                 <svg class="w-8 h-8 ml-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                             </button>
                             <div class="flex-1 text-right">
-                                <p class="font-medium text-child-orange" id="listen-current-surah">{{ $task->surah->name_ar }}</p>
+                                <p class="font-medium text-rosookh-primary" id="listen-current-surah">{{ $task->surah->name_ar }}</p>
                                 <p class="text-sm text-child-sky" id="listen-range">آية {{ $task->ayah_start }} من {{ $task->ayah_end }}</p>
                             </div>
                         </div>
-                        <div class="w-full h-3 bg-child-orange/20 rounded-full overflow-hidden">
-                            <div id="listen-progress" class="h-full bg-child-orange rounded-full" style="width: 0%"></div>
+                        <div class="w-full h-3 bg-rosookh-primary/20 rounded-full overflow-hidden">
+                            <div id="listen-progress" class="h-full bg-rosookh-secondary rounded-full" style="width: 0%"></div>
                         </div>
                         <div class="flex justify-between text-xs text-child-sky mt-2">
                             <span id="listen-current">0:00</span>
@@ -128,7 +128,7 @@
                 <div class="space-y-3" id="read-ayahs">
                     @foreach ($taskAyahs as $ayah)
                         <div class="read-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-child-sky/20 text-center transition-all">
-                            <p class="quran-text-large text-child-orange mb-2" dir="rtl">{{ $ayah['text'] }}</p>
+                            <p class="quran-text-large text-rosookh-text mb-2" dir="rtl">{{ $ayah['text'] }}</p>
                             <div class="flex justify-center gap-2">
                                 <button type="button" class="read-play-btn p-2 rounded-full bg-child-sky text-white hover:bg-child-sky/90 transition-colors {{ $ayah['audio'] ? '' : 'opacity-40 cursor-not-allowed' }}"
                                         data-audio="{{ $ayah['audio'] }}" data-number="{{ $ayah['number'] }}" aria-label="استمع للآية {{ $ayah['number'] }}">
@@ -155,19 +155,19 @@
             <div id="step-3" class="step-panel hidden">
                 <div class="text-center mb-6">
                     <p class="text-child-sky text-lg mb-2">الآن سمّع الآيات بالميكروفون</p>
-                    <p class="text-child-pink text-sm">اضغط المايك واتلُ بصوت واضح — كل كلمة تصيبها تظهر أمامك</p>
+                    <p class="text-rosookh-blush text-sm">اضغط المايك واتلُ بصوت واضح — كل كلمة تصيبها تظهر أمامك</p>
                     <p class="text-xs text-rosookh-textMuted mt-2">قيّمت <span id="rated-count">0</span> من {{ $taskAyahs->count() }}</p>
                 </div>
 
                 <div id="mic-support" class="hidden mb-4 rounded-xl border-2 border-rosookh-blush/40 bg-rosookh-blush/10 p-3 text-sm text-rosookh-blush"></div>
 
-                <div class="bg-child-pink/10 rounded-2xl p-4 mb-4 text-center">
+                <div class="bg-rosookh-blush/10 rounded-2xl p-4 mb-4 text-center">
                     <div class="flex items-center justify-center gap-4">
-                        <button id="recite-mic" type="button" class="w-16 h-16 rounded-full bg-child-pink text-rosookh-ink flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
+                        <button id="recite-mic" type="button" class="w-16 h-16 rounded-full bg-rosookh-blush text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
                             <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
                         </button>
                         <div class="text-right">
-                            <p class="font-medium text-child-pink" id="mic-state">اضغط المايك للبدء</p>
+                            <p class="font-medium text-rosookh-blush" id="mic-state">اضغط المايك للبدء</p>
                             <p class="text-xs text-child-sky">أنا أسمعك وأتحقق من كل كلمة</p>
                         </div>
                     </div>
@@ -177,13 +177,13 @@
 
                 <div class="space-y-3" id="recite-ayahs">
                     @foreach ($taskAyahs as $index => $ayah)
-                        <div class="recite-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-child-pink/20 transition-all" data-ayah-id="{{ $ayah['id'] }}" data-index="{{ $index }}">
+                        <div class="recite-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-rosookh-blush/20 transition-all" data-ayah-id="{{ $ayah['id'] }}" data-index="{{ $index }}">
                             <div class="flex items-center justify-between mb-2">
                                 <span class="text-xs font-medium text-child-sky">آية {{ $ayah['number'] }}</span>
                                 <span class="ayah-mic-status text-xs text-rosookh-textMuted">لم تُسمع بعد</span>
                             </div>
 
-                            <div class="recite-words quran-text-large text-child-orange text-center p-4 bg-child-pink/10 rounded-xl cursor-pointer select-none" dir="rtl" data-revealed="false">
+                            <div class="recite-words quran-text-large text-rosookh-text text-center p-4 bg-rosookh-blush/10 rounded-xl cursor-pointer select-none" dir="rtl" data-revealed="false">
                                 @foreach (preg_split('/\s+/u', trim($ayah['text'])) as $word)
                                     <span class="mic-word is-hidden">{{ $word }}</span>
                                 @endforeach
@@ -218,7 +218,7 @@
     <div id="celebration" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
         <div class="card rounded-3xl p-7 text-center max-w-md w-full animate-scale-in max-h-[90vh] overflow-y-auto">
             <div class="text-6xl mb-3">🎉</div>
-            <h2 class="text-2xl font-heading text-child-orange mb-1">ممتاز! أنهيت المهمة</h2>
+            <h2 class="text-2xl font-heading text-rosookh-primary mb-1">ممتاز! أنهيت المهمة</h2>
             <p class="text-child-sky text-sm mb-4" id="recap-title">—</p>
 
             <div class="grid grid-cols-3 gap-2 mb-4 text-center">
@@ -236,7 +236,7 @@
                 </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-child-orange/10 mb-4">
+            <div class="p-4 rounded-xl bg-rosookh-secondary mb-4">
                 <p class="text-sm text-child-sky">حصلت على</p>
                 <p class="text-3xl font-bold text-rosookh-primary"><span id="earned-stars">0</span> ⭐</p>
                 <p class="text-xs text-rosookh-textMuted mt-1">
@@ -248,9 +248,9 @@
 
             <p id="plan-note" class="text-sm text-rosookh-sage mb-4"></p>
 
-            <div id="plan-complete-box" class="hidden rounded-xl border border-child-orange/30 bg-child-orange/10 p-4 mb-4">
+            <div id="plan-complete-box" class="hidden rounded-xl border border-rosookh-primary/25 bg-rosookh-secondary p-4 mb-4">
                 <p class="text-3xl mb-1">🌳</p>
-                <p class="font-heading text-child-orange">شجرتك كبرت!</p>
+                <p class="font-heading text-rosookh-primary">شجرتك كبرت!</p>
                 <p class="text-xs text-rosookh-textMuted mt-1 leading-relaxed">
                     أكملت كل خططك — شاهد مراحل شجرتك، واطلب من ولي أمرك رحلة جديدة.
                 </p>
@@ -328,15 +328,15 @@
             document.getElementById(`step-${currentStep}`).classList.remove('hidden');
 
             document.querySelectorAll('.step-indicator').forEach(i => {
-                i.classList.remove('ring-2', 'ring-offset-2', 'ring-child-orange', 'ring-child-sky', 'ring-child-pink');
+                i.classList.remove('ring-2', 'ring-offset-2', 'ring-rosookh-primary', 'ring-child-sky', 'ring-rosookh-blush');
                 i.classList.add('opacity-75');
             });
             const active = document.querySelector(`.step-indicator[data-step="${currentStep}"]`);
             active.classList.remove('opacity-75');
             active.classList.add('ring-2', 'ring-offset-2');
-            if (currentStep === 1) active.classList.add('ring-child-orange');
+            if (currentStep === 1) active.classList.add('ring-rosookh-primary');
             if (currentStep === 2) active.classList.add('ring-child-sky');
-            if (currentStep === 3) active.classList.add('ring-child-pink');
+            if (currentStep === 3) active.classList.add('ring-rosookh-blush');
 
             if (currentStep === 2 && !readStartedAt) readStartedAt = Date.now();
 
@@ -598,7 +598,7 @@
             const box = boxByIndex[ayahIndex];
             if (!box || box.dataset.done === 'true') return;
             box.dataset.done = 'true';
-            box.classList.remove('border-child-pink/20');
+            box.classList.remove('border-rosookh-blush/20');
             box.classList.add('border-rosookh-leaf/60');
             box.querySelectorAll('.mic-word').forEach(w => w.classList.remove('is-hidden'));
 
@@ -676,7 +676,7 @@
 
             recognition.onstart = () => {
                 micState.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح 🎤';
-                micBtn.classList.remove('bg-child-pink');
+                micBtn.classList.remove('bg-rosookh-blush');
                 micBtn.classList.add('bg-rosookh-blush');
             };
 
@@ -741,7 +741,7 @@
             }
 
             micBtn.classList.remove('bg-rosookh-blush');
-            micBtn.classList.add('bg-child-pink');
+            micBtn.classList.add('bg-rosookh-blush');
 
             if (!allRecited) {
                 micState.textContent = 'اضغط المايك للبدء';

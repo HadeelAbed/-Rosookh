@@ -268,16 +268,16 @@
                 @if ($childAchievements->isNotEmpty())
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         @foreach ($childAchievements as $achievement)
-                            <div class="p-4 bg-gradient-to-r from-child-orange/10 to-child-pink/10 rounded-xl border border-child-orange/20">
+                            <div class="p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-blush/10 rounded-xl border border-rosookh-primary/20">
                                 <div class="flex items-center gap-3">
                                     <span class="text-3xl">{{ $achievement->icon }}</span>
                                     <div>
-                                        <p class="font-medium text-child-orange">{{ $achievement->title }}</p>
+                                        <p class="font-medium text-rosookh-primary">{{ $achievement->title }}</p>
                                         <p class="text-xs text-child-sky">{{ $achievement->description }}</p>
                                     </div>
                                 </div>
                                 <div class="mt-2 text-right">
-                                    <span class="px-2 py-1 bg-child-orange text-rosookh-ink text-xs rounded-full">+{{ $achievement->points_awarded }} نقطة</span>
+                                    <span class="px-2 py-1 bg-rosookh-primary text-white text-xs rounded-full">+{{ $achievement->points_awarded }} نقطة</span>
                                 </div>
                             </div>
                         @endforeach

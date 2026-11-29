@@ -2,7 +2,7 @@
     <div class="max-w-3xl mx-auto space-y-6">
         <div class="card p-6 text-center">
             <span class="text-5xl block mb-2">🚀</span>
-            <h1 class="text-2xl font-heading text-child-orange">تقدّمي</h1>
+            <h1 class="text-2xl font-heading text-rosookh-primary">تقدّمي</h1>
             <p class="text-rosookh-textMuted mt-1">{{ $levelName }}</p>
             <div class="mt-3 max-w-xs mx-auto">
                 <div class="progress"><div class="progress-bar" style="width: {{ $levelProgress }}%"></div></div>
@@ -13,7 +13,7 @@
 
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div class="card p-4 text-center">
-                <p class="text-3xl font-bold text-child-orange">{{ $totalStars }}</p>
+                <p class="text-3xl font-bold text-rosookh-primary">{{ $totalStars }}</p>
                 <p class="text-xs text-rosookh-textMuted mt-1">نجومي ⭐</p>
             </div>
             <div class="card p-4 text-center">
@@ -21,7 +21,7 @@
                 <p class="text-xs text-rosookh-textMuted mt-1">أيام متتالية 🔥</p>
             </div>
             <div class="card p-4 text-center">
-                <p class="text-3xl font-bold text-child-pink">{{ $completedAyahs }}</p>
+                <p class="text-3xl font-bold text-rosookh-blush">{{ $completedAyahs }}</p>
                 <p class="text-xs text-rosookh-textMuted mt-1">آيات سمّعتها ✓</p>
             </div>
             <div class="card p-4 text-center">
@@ -48,7 +48,7 @@
                         </p>
                         <a href="{{ route('child.task.show', $nextTask) }}" class="btn btn-primary btn-sm">هيا نكمل</a>
                     @else
-                        <div class="rounded-xl border border-child-orange/30 bg-child-orange/10 p-4 text-center">
+                        <div class="rounded-xl border border-rosookh-primary/25 bg-rosookh-secondary p-4 text-center">
                             <p class="text-sm text-rosookh-sage">أكملت هذه الخطة بالكامل 🎉 وأنت الآن «{{ $levelName }}»</p>
                             <a href="{{ route('child.tree.index') }}" class="btn btn-primary btn-sm mt-2">شاهد شجرتك 🌳</a>
                         </div>
@@ -110,7 +110,7 @@
             @forelse ($savedAyahs as $row)
                 <div class="flex items-center justify-between p-3 bg-rosookh-secondary/40 rounded-xl mb-2">
                     <span class="font-medium text-rosookh-text">{{ $row['surah'] }}</span>
-                    <span class="text-sm text-child-orange font-bold">{{ $row['ayahs'] }} آية</span>
+                    <span class="text-sm text-rosookh-primary font-bold">{{ $row['ayahs'] }} آية</span>
                 </div>
             @empty
                 <p class="text-center text-rosookh-textMuted py-8">لم تحفظ آيات بعد، ابدأ مهمتك اليوم! 🌱</p>

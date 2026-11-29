@@ -10,7 +10,7 @@
   --color-rosookh-bgDeep: #DDF0E8;
   --color-rosookh-primary: #2F7D6B;
   --color-rosookh-primaryDeep: #276B5C;
-  --color-rosookh-secondary: #E7E4FB;
+  --color-rosookh-secondary: #EAE7FA;
   --color-rosookh-surface: #FFFFFF;
   --color-rosookh-surface2: #F2F8F4;
   --color-rosookh-border: #D3E7DD;
@@ -23,9 +23,7 @@
   --color-rosookh-blush: #C9775C;
 
   --color-adult-accent: #2F7D6B;
-  --color-child-orange: #E1A055;
-  --color-child-sky: #2F7D6B;
-  --color-child-pink: #DD8C6E;
+  --color-child-sky: #2F7364;
   --color-parent-purple: #6C5BC7;
   --color-admin-dark: #F7FBF9;
 
@@ -142,11 +140,11 @@
 .btn-kid-accent:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
 .btn-kid-primary {
-  background-color: var(--color-child-orange);
-  color: var(--color-rosookh-ink);
-  box-shadow: 0 12px 26px -16px rgba(225, 160, 85, 0.9);
+  background-color: var(--color-rosookh-primary);
+  color: #FFFFFF;
+  box-shadow: 0 14px 28px -18px rgba(47, 125, 107, 0.7);
 }
-.btn-kid-primary:hover { background-color: #D28B3E; color: var(--color-rosookh-ink); }
+.btn-kid-primary:hover { background-color: var(--color-rosookh-primaryDeep); color: #FFFFFF; }
 
 .btn-kid-secondary {
   background-color: var(--color-rosookh-surface2);
@@ -156,10 +154,10 @@
 .btn-kid-secondary:hover { background-color: #F1F8F4; border-color: rgba(47, 115, 100, 0.35); color: var(--color-rosookh-text); }
 
 .btn-kid-accent {
-  background-color: var(--color-child-pink);
-  color: var(--color-rosookh-ink);
+  background-color: var(--color-rosookh-blush);
+  color: #FFFFFF;
 }
-.btn-kid-accent:hover { background-color: #D07A5B; color: var(--color-rosookh-ink); }
+.btn-kid-accent:hover { background-color: #B5654A; color: #FFFFFF; }
 
 /* ---------- Inputs ---------- */
 .input {
@@ -451,7 +449,7 @@
   --color-rosookh-bgDeep: #DDF0E8;
   --color-rosookh-primary: #2F7D6B;
   --color-rosookh-primaryDeep: #276B5C;
-  --color-rosookh-secondary: #E7E4FB;
+  --color-rosookh-secondary: #EAE7FA;
   --color-rosookh-surface: #FFFFFF;
   --color-rosookh-surface2: #F2F8F4;
   --color-rosookh-border: #D3E7DD;

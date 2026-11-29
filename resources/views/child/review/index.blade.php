@@ -2,7 +2,7 @@
     <div class="max-w-2xl mx-auto space-y-5">
         <div class="card p-6 text-center">
             <span class="text-5xl block mb-2">🔁</span>
-            <h1 class="text-2xl font-heading text-child-orange">راجع آياتك</h1>
+            <h1 class="text-2xl font-heading text-rosookh-primary">راجع آياتك</h1>
             <p class="text-rosookh-textMuted mt-1">اقرأ الآية من حفظك، ثم قل لنا كيف كانت.</p>
             <div class="flex flex-wrap justify-center gap-2 mt-3 text-xs">
                 <span class="chip" id="remaining-chip">{{ $reviews->count() }} آية مستحقة</span>
@@ -16,7 +16,7 @@
 
         <div id="review-empty" class="{{ $reviews->isEmpty() ? '' : 'hidden' }} card p-8 text-center">
             <span class="text-5xl block mb-2">🌿</span>
-            <p class="font-heading text-child-orange">ما شاء الله، ما عندك مراجعات اليوم</p>
+            <p class="font-heading text-rosookh-primary">ما شاء الله، ما عندك مراجعات اليوم</p>
             <p class="text-sm text-rosookh-textMuted mt-1">
                 @if ($nextDueDate)
                     أقرب مراجعة قادمة: {{ \Illuminate\Support\Carbon::parse($nextDueDate)->translatedFormat('j F') }}
@@ -40,7 +40,7 @@
                         @endif
                     </div>
 
-                    <div class="review-text quran-text-large text-child-orange text-center p-4 bg-child-pink/10 rounded-xl cursor-pointer select-none" data-revealed="false">
+                    <div class="review-text quran-text-large text-rosookh-text text-center p-4 bg-rosookh-blush/10 rounded-xl cursor-pointer select-none" data-revealed="false">
                         <span class="review-body blur-sm">{{ $ayah->text_uthmani }}</span>
                         <span class="review-reveal-note block text-xs text-rosookh-textMuted mt-2">اقرأها من حفظك ثم اضغط لكشفها</span>
                     </div>

@@ -81,9 +81,9 @@
                     @endforeach
                 </div>
             @elseif ($doneItems > 0)
-                <div class="text-center rounded-2xl border-2 border-child-orange/30 bg-child-orange/10 p-6">
+                <div class="text-center rounded-2xl border-2 border-rosookh-primary/25 bg-rosookh-secondary p-6">
                     <span class="text-5xl block mb-2">🌳</span>
-                    <h3 class="font-heading text-xl text-child-orange">أكملت كل خططك! 🎊</h3>
+                    <h3 class="font-heading text-xl text-rosookh-primary">أكملت كل خططك! 🎊</h3>
                     <p class="lede text-sm mt-1 leading-relaxed">
                         أنجزت {{ $doneItems }} مهمة، وكبرت شجرتك حتى صارت «{{ $levelName }}».
                         شاهد مراحل شجرتك، واطلب من ولي أمرك رحلة جديدة.
@@ -105,7 +105,7 @@
 
         {{-- مراجعة اليوم --}}
         @if ($dueReviews > 0)
-            <a href="{{ route('child.review.index') }}" class="card p-5 flex items-center gap-4 border-child-orange/40 bg-child-orange/10 hover:border-child-orange/60 transition-colors">
+            <a href="{{ route('child.review.index') }}" class="card p-5 flex items-center gap-4 border-rosookh-primary/30 bg-rosookh-secondary hover:border-rosookh-primary/60 transition-colors">
                 <span class="text-4xl">🔁</span>
                 <div class="flex-1 min-w-0">
                     <p class="font-heading text-rosookh-text">عندك {{ $dueReviews }} آية تحتاج مراجعة</p>
