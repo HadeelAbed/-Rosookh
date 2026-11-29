@@ -54,7 +54,44 @@ class SurahStoryTest extends TestCase
             ->assertOk()
             ->assertSee($surah->name_ar)
             ->assertSee($story->tagline)
-            ->assertSee('أبابيل');
+            ->assertSee(route('child.surahs.show', ['surah' => $surah->number]), false);
+    }
+
+    /** @test */
+    public function the_child_opens_a_story_page_and_sees_its_scenes(): void
+    {
+        $this->seed(SurahSeeder::class);
+        $child = $this->child();
+
+        $surah = Surah::where('number', 105)->firstOrFail();
+
+        SurahStory::create([
+            'surah_id' => $surah->id,
+            'tagline' => 'كيف حمى الله بيته من جيش الفيل؟',
+            'story' => "جاء أبرهة بجيش عظيم فيه فيل ضخم ليهدم الكعبة.\nثم أرسل الله طيوراً تحمل حجارة من طين.",
+            'lessons' => ['الله يحمي ما يشاء'],
+            'keywords' => [['word' => 'أبابيل', 'meaning' => 'جماعات متتابعة']],
+            'source' => 'إعداد فريق رُسوخ',
+        ]);
+
+        $this->actingAs($child)
+            ->get(route('child.surahs.show', ['surah' => $surah->number]))
+            ->assertOk()
+            ->assertSee('جاء أبرهة بجيش عظيم')
+            ->assertSee('ثم أرسل الله طيوراً')
+            ->assertSee('أبابيل')
+            ->assertSee('ماذا تعلّمنا');
+    }
+
+    /** @test */
+    public function a_story_without_a_surah_story_returns_404(): void
+    {
+        $this->seed(SurahSeeder::class);
+        $child = $this->child();
+
+        $this->actingAs($child)
+            ->get(route('child.surahs.show', ['surah' => 112]))
+            ->assertNotFound();
     }
 
     /** @test */

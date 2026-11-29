@@ -414,8 +414,22 @@ Route::middleware(['auth', 'role:child'])->prefix('kids')->name('child.')->group
             ->orderBy('number')
             ->get();
 
+        $surahs->each(fn (Surah $surah) => $surah->story?->setRelation('surah', $surah));
+
         return view('child.surahs.index', ['surahs' => $surahs]);
     })->name('surahs.index');
+
+    Route::get('surahs/{surah:number}', function (Surah $surah) {
+        $surah->loadMissing('story');
+        abort_unless($surah->story, 404);
+
+        $surah->story->setRelation('surah', $surah);
+
+        return view('child.surahs.show', [
+            'surah' => $surah,
+            'story' => $surah->story,
+        ]);
+    })->name('surahs.show');
 
     Route::post('back-to-family', [FamilyController::class, 'back'])->name('family.back');
 });
