@@ -408,6 +408,15 @@ Route::middleware(['auth', 'role:child'])->prefix('kids')->name('child.')->group
     Route::get('tree', [TreeController::class, 'index'])->name('tree.index');
     Route::get('review', [ReviewController::class, 'index'])->name('review.index');
 
+    Route::get('surahs', function () {
+        $surahs = Surah::whereHas('story')
+            ->with('story')
+            ->orderBy('number')
+            ->get();
+
+        return view('child.surahs.index', ['surahs' => $surahs]);
+    })->name('surahs.index');
+
     Route::post('back-to-family', [FamilyController::class, 'back'])->name('family.back');
 });
 

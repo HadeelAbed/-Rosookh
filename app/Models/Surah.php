@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Surah extends Model
 {
@@ -58,6 +59,14 @@ class Surah extends Model
     public function audioFiles(): HasMany
     {
         return $this->hasMany(AudioFile::class);
+    }
+
+    /**
+     * حكاية السورة المبسّطة للأطفال.
+     */
+    public function story(): HasOne
+    {
+        return $this->hasOne(SurahStory::class);
     }
 
     // Scopes

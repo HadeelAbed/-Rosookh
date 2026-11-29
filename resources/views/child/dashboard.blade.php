@@ -15,6 +15,16 @@
             </div>
         </div>
 
+        {{-- حكايات السور --}}
+        <a href="{{ route('child.surahs.index') }}" class="card p-5 flex items-center gap-4 hover:border-rosookh-primary/40 transition-colors">
+            <span class="text-4xl">📖</span>
+            <div class="flex-1 min-w-0">
+                <p class="font-heading text-rosookh-text">حكايات السور</p>
+                <p class="text-xs text-rosookh-textMuted mt-0.5">اعرف قصة كل سورة قبل ما تحفظها</p>
+            </div>
+            <span class="text-rosookh-textMuted">‹</span>
+        </a>
+
         {{-- رسائل ولي الأمر --}}
         @if ($encouragements->isNotEmpty())
             <div class="space-y-3">
