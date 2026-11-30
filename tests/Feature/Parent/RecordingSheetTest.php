@@ -74,7 +74,8 @@ class RecordingSheetTest extends TestCase
     {
         $this->seed(SurahSeeder::class);
 
-        $surah = Surah::where('number', 105)->firstOrFail();
+        // سورة بلا سرد صوتي في المشروع، حتى لا يمسح الاختبار تسجيلاً حقيقياً
+        $surah = Surah::where('number', 111)->firstOrFail();
 
         SurahStory::create([
             'surah_id' => $surah->id,
@@ -82,14 +83,14 @@ class RecordingSheetTest extends TestCase
             'story' => "جاء أبرهة بجيش عظيم فيه فيل ضخم ليهدم الكعبة.\nثم أرسل الله طيوراً تحمل حجارة من طين.",
         ]);
 
-        $target = public_path('audio/stories/105-2.wav');
+        $target = public_path('audio/stories/111-2.wav');
         File::ensureDirectoryExists(dirname($target));
         File::delete($target);
 
         try {
             $this->actingAs($this->parent())
-                ->post(route('parent.recording-sheet.upload', ['surah' => 105, 'scene' => 2]), [
-                    'audio' => UploadedFile::fake()->create('105-2.wav', 200, 'audio/wav'),
+                ->post(route('parent.recording-sheet.upload', ['surah' => 111, 'scene' => 2]), [
+                    'audio' => UploadedFile::fake()->create('111-2.wav', 200, 'audio/wav'),
                 ])
                 ->assertRedirect()
                 ->assertSessionHas('success');
