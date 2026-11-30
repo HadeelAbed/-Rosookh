@@ -49,11 +49,13 @@ class SurahStory extends Model
         return array_map(function (string $line, int $index) use ($number) {
             $base = $number ? 'audio/stories/'.$number.'-'.($index + 1) : null;
 
-            // ندعم ملفات mp3 و wav (تسجيلات بشرية أو أصوات مولّدة من خدمات أخرى) و m4a
+            // الأولوية لتسجيل بشري (wav/m4a) قبل الصوت الآلي (mp3)
             $relative = null;
-            foreach (['.mp3', '.wav', '.m4a'] as $extension) {
-                if ($base && file_exists(public_path($base.$extension))) {
-                    $relative = $base.$extension;
+            $extension = null;
+            foreach (['.wav', '.m4a', '.mp3'] as $candidate) {
+                if ($base && file_exists(public_path($base.$candidate))) {
+                    $relative = $base.$candidate;
+                    $extension = ltrim($candidate, '.');
                     break;
                 }
             }
@@ -61,6 +63,8 @@ class SurahStory extends Model
             return [
                 'text' => $line,
                 'audio' => $relative ? asset($relative) : null,
+                'format' => $extension,
+                'recorded' => in_array($extension, ['wav', 'm4a'], true),
             ];
         }, $lines, array_keys($lines));
     }

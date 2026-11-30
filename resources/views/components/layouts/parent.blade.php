@@ -31,6 +31,7 @@
                 <nav class="hidden md:flex items-center gap-7">
                     <a href="{{ route('parent.dashboard') }}" class="nav-link {{ request()->routeIs('parent.dashboard') ? 'is-active' : '' }}">الأبناء</a>
                     <a href="{{ route('parent.children.index') }}" class="nav-link {{ request()->routeIs('parent.children.*') ? 'is-active' : '' }}">إدارة الربط</a>
+                    <a href="{{ route('parent.recording-sheet') }}" class="nav-link {{ request()->routeIs('parent.recording-sheet') ? 'is-active' : '' }}">ورقة التسجيل</a>
                 </nav>
 
                 <details class="relative">
@@ -40,6 +41,7 @@
                         <svg class="w-4 h-4 text-rosookh-textMuted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                     </summary>
                     <div class="absolute left-0 mt-2 w-48 card p-1.5 z-50">
+                        <a href="{{ route('parent.recording-sheet') }}" class="block px-3 py-2 text-sm text-rosookh-text rounded-lg hover:bg-rosookh-bgDeep">ورقة التسجيل</a>
                         <a href="{{ route('profile.edit') }}" class="block px-3 py-2 text-sm text-rosookh-text rounded-lg hover:bg-rosookh-bgDeep">الملف الشخصي</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf

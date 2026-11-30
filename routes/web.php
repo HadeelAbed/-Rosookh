@@ -31,6 +31,7 @@ use App\Http\Controllers\Child\TreeController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\Parent\ChildController as ParentChildController;
 use App\Http\Controllers\Parent\DashboardController as ParentDashboardController;
+use App\Http\Controllers\Parent\RecordingSheetController;
 use App\Models\AudioFile;
 use App\Models\Ayah;
 use App\Models\Encouragement;
@@ -442,6 +443,10 @@ Route::middleware(['auth', 'role:child'])->prefix('kids')->name('child.')->group
 
 Route::middleware(['auth', 'verified', 'role:parent'])->prefix('parent')->name('parent.')->group(function () {
     Route::get('/', [ParentDashboardController::class, 'index'])->name('dashboard');
+    Route::get('recording-sheet', [RecordingSheetController::class, 'index'])->name('recording-sheet');
+    Route::post('recording-sheet/{surah:number}/{scene}', [RecordingSheetController::class, 'upload'])
+        ->whereNumber('scene')
+        ->name('recording-sheet.upload');
     Route::get('child/{child}', function (User $child) {
         abort_unless(ParentChild::where('parent_id', auth()->id())
             ->where('child_id', $child->id)
