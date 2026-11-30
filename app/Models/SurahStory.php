@@ -47,11 +47,20 @@ class SurahStory extends Model
         $number = $this->surah?->number;
 
         return array_map(function (string $line, int $index) use ($number) {
-            $relative = $number ? 'audio/stories/'.$number.'-'.($index + 1).'.mp3' : null;
+            $base = $number ? 'audio/stories/'.$number.'-'.($index + 1) : null;
+
+            // ندعم ملفات mp3 و wav (تسجيلات بشرية أو أصوات مولّدة من خدمات أخرى) و m4a
+            $relative = null;
+            foreach (['.mp3', '.wav', '.m4a'] as $extension) {
+                if ($base && file_exists(public_path($base.$extension))) {
+                    $relative = $base.$extension;
+                    break;
+                }
+            }
 
             return [
                 'text' => $line,
-                'audio' => $relative && file_exists(public_path($relative)) ? asset($relative) : null,
+                'audio' => $relative ? asset($relative) : null,
             ];
         }, $lines, array_keys($lines));
     }
