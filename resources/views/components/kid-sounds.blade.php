@@ -1,9 +1,10 @@
 @php
-    // نفضّل wav (نبرة Gemini المعتمدة) على mp3 القديمة عند وجود الملفين
-    $findKidSound = function (string $name): ?string {
-        foreach (['wav', 'mp3'] as $extension) {
-            $relative = 'audio/kids/' . $name . '.' . $extension;
+    // الترحيب والتحفيز بصيغة تخاطب جنس الطفل: ملفات -boy أو -girl
+    $gender = auth()->user()?->profile?->gender === 'male' ? 'boy' : 'girl';
 
+    // نفضّل ملف الجنس ثم wav (نبرة Gemini) قبل mp3 القديمة
+    $findKidSound = function (string $name) use ($gender): ?string {
+        foreach (['audio/kids/' . $name . '-' . $gender . '.wav', 'audio/kids/' . $name . '.wav', 'audio/kids/' . $name . '-' . $gender . '.mp3', 'audio/kids/' . $name . '.mp3'] as $relative) {
             if (file_exists(public_path($relative))) {
                 return $relative;
             }

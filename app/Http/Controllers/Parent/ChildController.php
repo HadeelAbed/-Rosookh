@@ -90,11 +90,13 @@ class ChildController extends Controller
         $data = $request->validate([
             'nickname' => ['required', 'string', 'max:50'],
             'birth_year' => ['required', 'integer', 'min:'.(now()->year - 15), 'max:'.(now()->year - 4)],
+            'gender' => ['nullable', 'in:male,female'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [], [
             'nickname' => 'اسم الطفل',
             'birth_year' => 'سنة الميلاد',
+            'gender' => 'جنس الطفل',
             'email' => 'بريد الدخول',
             'password' => 'كلمة المرور',
         ]);
@@ -105,6 +107,7 @@ class ChildController extends Controller
             'email' => $data['email'],
             'password' => $data['password'],
             'relationship' => 'parent',
+            'gender' => $data['gender'] ?? null,
         ]);
 
         return redirect()

@@ -25,7 +25,7 @@
             <h2 class="font-heading text-lg text-rosookh-text mb-1">إضافة طفل</h2>
             <p class="text-sm text-rosookh-textMuted mb-4">اسم الطفل وسنة ميلاده فقط — لا حاجة لبريد أو كلمة مرور.</p>
 
-            <form method="POST" action="{{ route('adult.family.store') }}" class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-end">
+            <form method="POST" action="{{ route('adult.family.store') }}" class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-3 items-end">
                 @csrf
                 <div>
                     <label for="nickname" class="label">اسم الطفل</label>
@@ -34,6 +34,13 @@
                 <div>
                     <label for="birth_year" class="label">سنة الميلاد (اختياري)</label>
                     <input id="birth_year" name="birth_year" type="number" value="{{ old('birth_year') }}" class="input" min="{{ now()->year - 18 }}" max="{{ now()->year }}" placeholder="{{ now()->year - 9 }}">
+                </div>
+                <div>
+                    <label for="gender" class="label">الجنس</label>
+                    <select id="gender" name="gender" class="input">
+                        <option value="female" @selected(old('gender') === 'female')>بنت</option>
+                        <option value="male" @selected(old('gender') === 'male')>ولد</option>
+                    </select>
                 </div>
                 <button type="submit" class="btn btn-primary">إضافة الطفل</button>
             </form>
@@ -55,6 +62,16 @@
                                     {{ $child->childProfile?->birth_year ? $child->childProfile->getAge() . ' سنوات • ' : '' }}{{ $child->childProfile?->getLevelName() ?? 'بذرة 🌱' }}
                                     • {{ $child->childProfile?->total_stars ?? 0 }} ⭐
                                 </p>
+                                {{-- جنس الطفل يحدّد صيغة المخاطبة وصوت الترحيب --}}
+                                <form method="POST" action="{{ route('adult.family.gender', $child) }}" class="mt-1 flex items-center gap-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <label for="gender-{{ $child->id }}" class="text-xs text-rosookh-textMuted">الجنس</label>
+                                    <select id="gender-{{ $child->id }}" name="gender" class="rounded-lg border border-rosookh-border bg-white px-2 py-1 text-xs" onchange="this.form.submit()">
+                                        <option value="female" @selected(($child->profile?->gender ?? 'female') === 'female')>بنت</option>
+                                        <option value="male" @selected($child->profile?->gender === 'male')>ولد</option>
+                                    </select>
+                                </form>
                             </div>
                         </div>
 

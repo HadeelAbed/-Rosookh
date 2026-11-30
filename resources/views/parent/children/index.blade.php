@@ -36,6 +36,14 @@
                     @error('birth_year')<p class="helper-text text-rosookh-blush mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
+                    <label for="gender" class="label">الجنس</label>
+                    <select id="gender" name="gender" class="input">
+                        <option value="female" @selected(old('gender') === 'female')>بنت</option>
+                        <option value="male" @selected(old('gender') === 'male')>ولد</option>
+                    </select>
+                    @error('gender')<p class="helper-text text-rosookh-blush mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
                     <label for="child_email" class="label">بريد الدخول</label>
                     <input id="child_email" name="email" type="email" value="{{ old('email') }}" class="input" placeholder="child@example.com" required>
                     @error('email')<p class="helper-text text-rosookh-blush mt-1">{{ $message }}</p>@enderror

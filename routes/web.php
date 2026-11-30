@@ -367,6 +367,7 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
     Route::post('family/{child}/switch', [FamilyController::class, 'switchTo'])->name('family.switch');
     Route::post('family/{child}/plan', [FamilyController::class, 'storePlan'])->name('family.plan.store');
     Route::post('family/{child}/plan/ready', [FamilyController::class, 'storeReadyPlan'])->name('family.plan.ready');
+    Route::patch('family/{child}/gender', [FamilyController::class, 'updateGender'])->name('family.gender');
     Route::delete('family/{child}', [FamilyController::class, 'destroy'])->name('family.destroy');
     Route::get('settings', fn () => view('adult.settings.index'))->name('settings.index');
 });

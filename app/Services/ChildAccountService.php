@@ -14,7 +14,7 @@ class ChildAccountService
     /**
      * Create a child account and link it to the given parent.
      *
-     * @param  array{nickname:string,birth_year:int,email?:string,password?:string,avatar_id?:string,relationship?:string}  $data
+     * @param  array{nickname:string,birth_year:int,email?:string,password?:string,avatar_id?:string,relationship?:string,gender?:string}  $data
      */
     public function create(User $parent, array $data): User
     {
@@ -28,7 +28,11 @@ class ChildAccountService
 
         $child->assignRole('child');
 
-        Profile::create(['user_id' => $child->id]);
+        Profile::create([
+            'user_id' => $child->id,
+            // يحدّد صيغة المخاطبة والصوت في واجهة الطفل (male/female)
+            'gender' => in_array($data['gender'] ?? null, ['male', 'female'], true) ? $data['gender'] : null,
+        ]);
 
         ChildProfile::create([
             'user_id' => $child->id,

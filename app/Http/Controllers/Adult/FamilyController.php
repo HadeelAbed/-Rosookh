@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Adult;
 
 use App\Http\Controllers\Controller;
 use App\Models\ParentChild;
+use App\Models\Profile;
 use App\Models\Surah;
 use App\Models\User;
 use App\Services\ChildAccountService;
@@ -21,6 +22,7 @@ class FamilyController extends Controller
             ->wherePivot('status', 'active')
             ->with([
                 'childProfile',
+                'profile',
                 'memorizationPlans' => fn ($query) => $query->where('status', 'active')->with('items'),
             ])
             ->orderBy('users.id')
@@ -118,15 +120,18 @@ class FamilyController extends Controller
         $data = $request->validate([
             'nickname' => ['required', 'string', 'max:50'],
             'birth_year' => ['nullable', 'integer', 'min:'.(now()->year - 18), 'max:'.now()->year],
+            'gender' => ['nullable', 'in:male,female'],
         ], [], [
             'nickname' => 'اسم الطفل',
             'birth_year' => 'سنة الميلاد',
+            'gender' => 'جنس الطفل',
         ]);
 
         $child = $childAccounts->create(Auth::user(), [
             'nickname' => $data['nickname'],
             'birth_year' => (int) ($data['birth_year'] ?? now()->year - 9),
             'relationship' => 'guardian',
+            'gender' => $data['gender'] ?? null,
         ]);
 
         return redirect()
@@ -177,6 +182,24 @@ class FamilyController extends Controller
         return redirect()
             ->route('adult.family.index')
             ->with('success', 'أُزيل '.($child->childProfile?->nickname ?? $child->name).' من العائلة. حسابه وتقدمه محفوظان.');
+    }
+
+    /**
+     * تحديد/تغيير جنس الطفل حتى تُخاطبه الواجهة والأصوات بالصيغة المناسبة.
+     */
+    public function updateGender(Request $request, User $child): RedirectResponse
+    {
+        abort_unless($this->isLinked($child), 403);
+
+        $data = $request->validate([
+            'gender' => ['required', 'in:male,female'],
+        ], [], [
+            'gender' => 'جنس الطفل',
+        ]);
+
+        Profile::updateOrCreate(['user_id' => $child->id], ['gender' => $data['gender']]);
+
+        return back()->with('success', 'تم تحديث جنس '.($child->childProfile?->nickname ?? $child->name).'.');
     }
 
     private function isLinked(User $child): bool
