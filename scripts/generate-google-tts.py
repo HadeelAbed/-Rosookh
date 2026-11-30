@@ -57,7 +57,11 @@ def read_key() -> str:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise SystemExit(
-            f"لا يوجد مفتاح. ضعي المفتاح في {KEY_FILE.relative_to(ROOT)} أو صدّري GEMINI_API_KEY."
+            "لا يوجد مفتاح.\n"
+            f"  1) افتحي https://aistudio.google.com/apikey وأنشئي مفتاحاً جديداً.\n"
+            f"  2) احفظي المفتاح في الملف: {KEY_FILE.relative_to(ROOT)}\n"
+            "     (سطر واحد فقط، بلا علامات اقتباس ولا مسافات).\n"
+            "  أو: export GEMINI_API_KEY ثم أعيدي المحاولة."
         )
     return key
 
@@ -116,10 +120,32 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="إعادة توليد الموجود")
     parser.add_argument("--list-voices", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="عرض المشاهد دون توليد")
+    parser.add_argument(
+        "--probe",
+        action="store_true",
+        help="تجربة سريعة: توليد جملة واحدة إلى storage/app/tts-probe.wav والتحقق من المفتاح والصوت",
+    )
     args = parser.parse_args()
 
     if args.list_voices:
         print("\n".join(PREBUILT_VOICES))
+
+        return 0
+
+    if args.probe:
+        key = read_key()
+        sample = "كان يا ما كان، في قديم الزمان، حكاية صغيرة تحبّها القلوب."
+        try:
+            audio = synthesize(key, args.model, args.voice, args.style, sample)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:300]
+            print(f"[x] HTTP {exc.code}: {body}")
+            print("    401/403 = المفتاح غير صحيح أو الـAPI غير مفعّل. 404 = اسم النموذج أو الصوت غير متاح.")
+
+            return 1
+        out = ROOT / "storage" / "app" / "tts-probe.wav"
+        out.write_bytes(audio)
+        print(f"[ok] {out.relative_to(ROOT)} ({len(audio) // 1024} KB) · الصوت: {args.voice} · النموذج: {args.model}")
 
         return 0
 
