@@ -80,6 +80,9 @@ class RecordingSheetController extends Controller
 
         $validated['audio']->move($directory, $base.'.'.$extension);
 
+        // لم يعد هذا المشهد بصوت آلي: صار تسجيلاً بشرياً
+        SurahStory::markHumanNarration($surah->number, $scene);
+
         return back()->with('success', 'تم حفظ تسجيل المشهد '.$scene.' من سورة '.$surah->name_ar.' ✓');
     }
 }

@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT / "database" / "data" / "surah-stories.json"
 OUTPUT_DIR = ROOT / "public" / "audio" / "stories"
 KEY_FILE = ROOT / "storage" / "app" / "google-tts-key.txt"
+# سجل الملفات المولّدة آلياً، حتى لا تُحسب "تسجيلاً بشرياً" في ورقة التسجيل
+MANIFEST = ROOT / "storage" / "app" / "generated-narration.json"
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
@@ -42,6 +44,18 @@ PREBUILT_VOICES = [
     "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi",
     "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat",
 ]
+
+
+def mark_generated(key: str) -> None:
+    try:
+        known = set(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    except Exception:  # noqa: BLE001
+        known = set()
+
+    known.add(key)
+    MANIFEST.write_text(
+        json.dumps(sorted(known)), encoding="utf-8"
+    )
 
 
 def split_scenes(story: str) -> list[str]:
@@ -111,6 +125,46 @@ def synthesize(key: str, model: str, voice: str, style: str, text: str) -> bytes
     raise RuntimeError(f"لم يصل صوت من النموذج: {reason}")
 
 
+def synthesize_with_retry(
+    key: str,
+    model: str,
+    voice: str,
+    style: str,
+    text: str,
+    attempts: int = 6,
+    label: str = "",
+) -> bytes:
+    """توليد مع إعادة محاولة؛ 429 = ازدحام مؤقت فننتظر أطول في كل مرة."""
+    last_error: Exception | None = None
+
+    for attempt in range(1, attempts + 1):
+        try:
+            return synthesize(key, model, voice, style, text)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:200]
+            last_error = RuntimeError(f"HTTP {exc.code} {body}")
+
+            if exc.code == 429 and attempt < attempts:
+                wait = min(15 * attempt, 90)
+                print(f"[...] {label} ازدحام مؤقت (429) — انتظار {wait}ث", flush=True)
+                time.sleep(wait)
+                continue
+
+            if attempt == attempts:
+                raise last_error
+
+            time.sleep(6 * attempt)
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+
+            if attempt == attempts:
+                raise
+
+            time.sleep(6 * attempt)
+
+    raise last_error or RuntimeError("فشل غير معروف")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="توليد سرد الحكايات بصوت Gemini TTS")
     parser.add_argument("--voice", default=DEFAULT_VOICE, help="اسم الصوت الجاهز، مثل Puck أو Kore")
@@ -175,27 +229,20 @@ def main() -> int:
             skipped += 1
             continue
 
-        for attempt in range(1, 4):
-            try:
-                audio = synthesize(key, args.model, args.voice, args.style, text)
-                target.write_bytes(audio)
-                made += 1
-                print(f"[ok] {target.name} ({target.stat().st_size // 1024} KB)")
-                break
-            except urllib.error.HTTPError as exc:
-                body = exc.read().decode("utf-8", errors="replace")[:200]
-                if attempt == 3:
-                    failed += 1
-                    print(f"[x] {target.name}: HTTP {exc.code} {body}")
-                else:
-                    time.sleep(3 * attempt)
-            except Exception as exc:  # noqa: BLE001
-                if attempt == 3:
-                    failed += 1
-                    print(f"[x] {target.name}: {exc}")
-                else:
-                    time.sleep(3 * attempt)
-        time.sleep(0.6)
+        try:
+            audio = synthesize_with_retry(
+                key, args.model, args.voice, args.style, text, label=target.name
+            )
+            target.write_bytes(audio)
+            mark_generated(f"{number}-{index}")
+            made += 1
+            print(f"[ok] {target.name} ({target.stat().st_size // 1024} KB)", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            print(f"[x] {target.name}: {exc}", flush=True)
+
+        # مهلة صغيرة بين الطلبات لتقليل الازدحام
+        time.sleep(2)
 
     print(f"\nالإجمالي: {len(jobs)} · جديد: {made} · موجود: {skipped} · فشل: {failed}")
 

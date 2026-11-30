@@ -1,20 +1,40 @@
 @php
-    // بصمة زمنية للملفات حتى لا يستخدم المتصفح نسخة قديمة مخزّنة بعد تحديث الأصوات
-    $soundsVersion = @filemtime(public_path('audio/kids/welcome.mp3')) ?: 1;
-    $soundUrl = fn (string $file) => asset('audio/kids/' . $file) . '?v=' . $soundsVersion;
+    // نفضّل wav (نبرة Gemini المعتمدة) على mp3 القديمة عند وجود الملفين
+    $findKidSound = function (string $name): ?string {
+        foreach (['wav', 'mp3'] as $extension) {
+            $relative = 'audio/kids/' . $name . '.' . $extension;
+
+            if (file_exists(public_path($relative))) {
+                return $relative;
+            }
+        }
+
+        return null;
+    };
+
+    // بصمة زمنية لكل ملف حتى لا يستخدم المتصفح نسخة قديمة مخزّنة بعد تحديث الأصوات
+    $soundUrl = function (string $name) use ($findKidSound): ?string {
+        $relative = $findKidSound($name);
+
+        if (! $relative) {
+            return null;
+        }
+
+        return asset($relative) . '?v=' . (@filemtime(public_path($relative)) ?: 1);
+    };
 
     $kidSounds = [
-        'welcome' => $soundUrl('welcome.mp3'),
-        'success' => [
-            $soundUrl('success-1.mp3'),
-            $soundUrl('success-2.mp3'),
-            $soundUrl('success-3.mp3'),
-        ],
-        'encourage' => [
-            $soundUrl('encourage-1.mp3'),
-            $soundUrl('encourage-2.mp3'),
-        ],
-        'planComplete' => $soundUrl('plan-complete.mp3'),
+        'welcome' => $soundUrl('welcome'),
+        'success' => array_values(array_filter([
+            $soundUrl('success-1'),
+            $soundUrl('success-2'),
+            $soundUrl('success-3'),
+        ])),
+        'encourage' => array_values(array_filter([
+            $soundUrl('encourage-1'),
+            $soundUrl('encourage-2'),
+        ])),
+        'planComplete' => $soundUrl('plan-complete'),
     ];
 @endphp
 
