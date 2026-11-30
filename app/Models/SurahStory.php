@@ -91,7 +91,8 @@ class SurahStory extends Model
 
             return [
                 'text' => $line,
-                'audio' => $relative ? asset($relative) : null,
+                // بصمة زمنية حتى لا يشغّل المتصفح نسخة صوت قديمة مخزّنة بعد إعادة التوليد
+                'audio' => $relative ? asset($relative).'?v='.(@filemtime(public_path($relative)) ?: 1) : null,
                 'format' => $extension,
                 'recorded' => $human,
                 'automated' => $extension !== null && ! $human,

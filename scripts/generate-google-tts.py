@@ -34,7 +34,9 @@ MANIFEST = ROOT / "storage" / "app" / "generated-narration.json"
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
 DEFAULT_VOICE = "Puck"
-DEFAULT_STYLE = "اقرأ النص التالي بصوت راوٍ دافئ وهادئ للأطفال، بنبرة مشوّقة وبطيئة قليلاً، دون مبالغة."
+# تعليمات النبرة كانت تُقرأ بصوت عالٍ قبل الحكاية، لذلك لا نرسلها داخل النص:
+# النبرة تأتي من اختيار الصوت نفسه (Puck راوٍ، Aoede معلّمة).
+DEFAULT_STYLE = ""
 
 # أصوات Gemini TTS الجاهزة (تستخدم في speechConfig.prebuiltVoiceConfig.voiceName)
 PREBUILT_VOICES = [
@@ -81,8 +83,10 @@ def read_key() -> str:
 
 
 def synthesize(key: str, model: str, voice: str, style: str, text: str) -> bytes:
+    body = f"{style}\n\n{text}" if style.strip() else text
+
     payload = {
-        "contents": [{"role": "user", "parts": [{"text": f"{style}\n\n{text}"}]}],
+        "contents": [{"role": "user", "parts": [{"text": body}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {
@@ -169,7 +173,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="توليد سرد الحكايات بصوت Gemini TTS")
     parser.add_argument("--voice", default=DEFAULT_VOICE, help="اسم الصوت الجاهز، مثل Puck أو Kore")
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--style", default=DEFAULT_STYLE, help="تعليمات النبرة المضافة قبل كل مشهد")
+    parser.add_argument("--style", default=DEFAULT_STYLE, help="تعليمات نبرة تُضاف قبل النص (اتركها فارغة: تُقرأ بصوت عالٍ)")
     parser.add_argument("--surah", type=int, default=None, help="رقم سورة محدّدة فقط")
     parser.add_argument("--force", action="store_true", help="إعادة توليد الموجود")
     parser.add_argument("--list-voices", action="store_true")
