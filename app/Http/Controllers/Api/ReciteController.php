@@ -78,7 +78,8 @@ class ReciteController extends Controller
     {
         $request->validate([
             'session_id' => 'required|exists:sessions,id',
-            'ratings' => 'required|array',
+            // يحق للطفل يحفظ جلسته حتى لو ما قيّم ولا آية — الحفظ لا يفشل بسبب قائمة فاضية
+            'ratings' => 'present|array',
             'ratings.*.ayah_id' => 'required|exists:ayahs,id',
             'ratings.*.rating' => 'required|in:perfect,good,needs_work',
             'ratings.*.revealed' => 'boolean',

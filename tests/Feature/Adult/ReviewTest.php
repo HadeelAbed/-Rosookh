@@ -123,4 +123,30 @@ class ReviewTest extends TestCase
         $this->assertSame(now()->addDays(7)->toDateString(), $review->due_date->toDateString());
         $this->assertSame(1, ReviewQueue::where('user_id', $this->user->id)->count());
     }
+
+    /** @test */
+    public function recite_session_saves_even_when_no_ayah_was_rated()
+    {
+        $session = Session::factory()->create([
+            'user_id' => $this->user->id,
+            'plan_id' => null,
+            'type' => 'recite',
+            'status' => 'in_progress',
+            'started_at' => now()->subMinutes(3),
+        ]);
+
+        // الطفل أنهى التسميع بدون ما يقيّم أي آية — الحفظ لازم ينجح
+        $this->actingAs($this->user)
+            ->postJson(route('api.recite.complete'), [
+                'session_id' => $session->id,
+                'ratings' => [],
+            ])
+            ->assertStatus(200);
+
+        $session->refresh();
+
+        $this->assertSame('completed', $session->status);
+        $this->assertSame(0, $session->ayahs_count);
+        $this->assertSame(0, ReviewQueue::where('user_id', $this->user->id)->count());
+    }
 }

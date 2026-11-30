@@ -812,6 +812,13 @@ document.addEventListener('DOMContentLoaded', () => {
         button.disabled = true;
 
         const sessionId = await startReciteSession();
+
+        if (!sessionId) {
+            button.disabled = false;
+            alert('تعذر بدء جلسة التسميع. حدّث الصفحة وحاول مرة أخرى.');
+            return;
+        }
+
         const payload = {
             session_id: sessionId,
             ratings: Object.entries(ratings).map(([index, rating]) => ({
@@ -837,6 +844,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 button.disabled = false;
                 alert('تعذر حفظ الجلسة، حاول مرة أخرى.');
+                console.error('Save failed:', response.status, await response.text());
             }
         } catch (err) {
             button.disabled = false;
