@@ -155,6 +155,15 @@ class SmokeTest extends TestCase
     }
 
     /** @test */
+    public function the_security_policy_allows_webassembly_for_the_tasmee_engine(): void
+    {
+        $policy = $this->get(route('login'))->assertOk()->headers->get('Content-Security-Policy');
+
+        $this->assertStringContainsString("'wasm-unsafe-eval'", (string) $policy);
+        $this->assertStringContainsString("worker-src 'self' blob:", (string) $policy);
+    }
+
+    /** @test */
     public function the_recite_page_offers_the_on_device_engine(): void
     {
         $this->actingAs($this->adult)

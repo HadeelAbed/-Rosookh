@@ -44,6 +44,10 @@ class SecurityHeaders
 
     private function contentSecurityPolicy(): string
     {
+        // محرك التسميع (Tilawa) يعمل بـWebAssembly، وهذا يحتاج 'wasm-unsafe-eval'.
+        // وإذا كانت ملفات المحرك تُحمَّل من tilawa.dev (بدون نسخة محلية) نسمح لها بالتحميل أيضاً.
+        $remoteTilawa = str_starts_with((string) config('services.tilawa.asset_base'), 'http');
+
         return implode('; ', [
             "default-src 'self'",
             "base-uri 'self'",
@@ -54,8 +58,9 @@ class SecurityHeaders
             "media-src 'self' https://verses.quran.com https://*.quran.com",
             "font-src 'self' data: https://fonts.gstatic.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "script-src 'self' 'unsafe-inline'",
-            "connect-src 'self' https://verses.quran.com https://api.quran.com",
+            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'".($remoteTilawa ? ' https://tilawa.dev' : ''),
+            "worker-src 'self' blob:",
+            "connect-src 'self' https://verses.quran.com https://api.quran.com".($remoteTilawa ? ' https://tilawa.dev' : ''),
         ]);
     }
 }
