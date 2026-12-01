@@ -6,6 +6,7 @@
 @if ($story)
     @php
         $image = $story->imageUrl();
+        $gallery = $story->sceneImages();
         $lessons = is_array($story->lessons) ? $story->lessons : [];
         $keywords = is_array($story->keywords) ? $story->keywords : [];
     @endphp
@@ -30,7 +31,14 @@
         </summary>
 
         <div class="px-5 pb-5">
-            @if ($image)
+            @if ($gallery)
+                <div class="-mx-1 mb-4 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
+                    @foreach ($gallery as $sceneImage)
+                        <img src="{{ $sceneImage }}" alt="رسم توضيحي من حكاية {{ $story->surah->name_ar }}" loading="lazy"
+                             class="h-28 w-40 shrink-0 snap-start rounded-xl border border-white/70 object-cover shadow-sm sm:h-32 sm:w-48">
+                    @endforeach
+                </div>
+            @elseif ($image)
                 <img src="{{ $image }}" alt="رسم توضيحي لحكاية {{ $story->surah->name_ar }}" loading="lazy"
                      class="mx-auto mb-4 max-h-60 w-auto max-w-full rounded-xl border border-white/70 shadow-sm">
             @endif

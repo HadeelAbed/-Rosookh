@@ -85,6 +85,7 @@ class ImportKidsContent extends Command
                     'source' => $story['source'] ?? null,
                     // لا نمسح صورة مرفوعة يدوياً عند إعادة الاستيراد
                     'image_path' => $existing?->image_path,
+                    'images' => $story['images'] ?? $existing?->images,
                 ]
             );
 

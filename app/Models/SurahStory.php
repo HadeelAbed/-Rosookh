@@ -16,6 +16,7 @@ class SurahStory extends Model
         'lessons',
         'keywords',
         'image_path',
+        'images',
         'source',
     ];
 
@@ -24,6 +25,7 @@ class SurahStory extends Model
         return [
             'lessons' => 'array',
             'keywords' => 'array',
+            'images' => 'array',
         ];
     }
 
@@ -35,7 +37,7 @@ class SurahStory extends Model
     /**
      * مشاهد الحكاية: كل سطر مشهد، ومعه ملف السرد الصوتي إن وُجد.
      *
-     * @return array<int, array{text: string, audio: ?string}>
+     * @return array<int, array{text: string, audio: ?string, image: ?string}>
      */
     public function scenes(): array
     {
@@ -91,6 +93,7 @@ class SurahStory extends Model
 
             return [
                 'text' => $line,
+                'image' => $this->sceneImageUrl($index + 1),
                 // بصمة زمنية حتى لا يشغّل المتصفح نسخة صوت قديمة مخزّنة بعد إعادة التوليد
                 'audio' => $relative ? asset($relative).'?v='.(@filemtime(public_path($relative)) ?: 1) : null,
                 'format' => $extension,
@@ -159,16 +162,56 @@ class SurahStory extends Model
     }
 
     /**
-     * رابط صورة القصة إن وُجدت.
+     * رابط صورة القصة إن وُجدت (الغلاف، أو أول صورة مشهد).
      */
     public function imageUrl(): ?string
     {
-        if (! $this->image_path) {
-            return null;
+        if ($this->image_path) {
+            return $this->resolveImage($this->image_path);
         }
 
-        return str_starts_with($this->image_path, 'http')
-            ? $this->image_path
-            : asset(ltrim($this->image_path, '/'));
+        return $this->sceneImageUrl(1);
+    }
+
+    /**
+     * كل صور المشاهد مرتّبة حسب ترتيب المشهد.
+     *
+     * @return array<int, string>
+     */
+    public function sceneImages(): array
+    {
+        $images = is_array($this->images) ? $this->images : [];
+        ksort($images, SORT_NUMERIC);
+
+        return array_values(array_filter(array_map(
+            fn ($path) => is_string($path) && $path !== '' ? $this->resolveImage($path) : null,
+            $images
+        )));
+    }
+
+    /**
+     * صورة مشهد محدّد (رقم المشهد يبدأ من 1).
+     */
+    public function sceneImageUrl(int $sceneNumber): ?string
+    {
+        $images = is_array($this->images) ? $this->images : [];
+        $path = $images[$sceneNumber] ?? $images[(string) $sceneNumber] ?? null;
+
+        return is_string($path) && $path !== '' ? $this->resolveImage($path) : null;
+    }
+
+    /**
+     * هل للحكاية صور مشاهد؟
+     */
+    public function hasSceneImages(): bool
+    {
+        return $this->sceneImages() !== [];
+    }
+
+    private function resolveImage(string $path): string
+    {
+        return str_starts_with($path, 'http')
+            ? $path
+            : asset(ltrim($path, '/'));
     }
 }

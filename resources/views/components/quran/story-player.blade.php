@@ -6,6 +6,7 @@
     @php
         $scenes = $story->scenes();
         $image = $story->imageUrl();
+        $hasSceneImages = $story->hasSceneImages();
         $hasAudio = $story->hasNarration();
         $count = count($scenes);
     @endphp
@@ -15,8 +16,25 @@
              data-story-player
              data-scenes="{{ json_encode($scenes, JSON_UNESCAPED_UNICODE) }}">
 
-            {{-- الغلاف --}}
-            @if ($image)
+            {{-- صورة لكل مشهد، تتغيّر مع تقدّم الحكاية --}}
+            @if ($hasSceneImages)
+                <div class="relative">
+                    @foreach ($scenes as $index => $scene)
+                        @php $sceneImage = $scene['image'] ?? $image; @endphp
+                        @if ($sceneImage)
+                            <img data-story-image data-scene-index="{{ $index }}"
+                                 src="{{ $sceneImage }}"
+                                 alt="رسم توضيحي للمشهد {{ $index + 1 }} من حكاية سورة {{ $story->surah->name_ar }}"
+                                 loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
+                                 class="h-56 w-full object-cover transition-opacity duration-300 sm:h-72 {{ $index === 0 ? '' : 'hidden' }}">
+                        @endif
+                    @endforeach
+                    <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/85 via-white/5 to-transparent"></div>
+                    <span class="chip absolute right-4 top-4 bg-white/90 text-rosookh-primary shadow-sm">
+                        حكاية سورة {{ $story->surah->name_ar }}
+                    </span>
+                </div>
+            @elseif ($image)
                 <div class="relative">
                     <img src="{{ $image }}" alt="رسم توضيحي لحكاية سورة {{ $story->surah->name_ar }}"
                          class="h-52 w-full object-cover sm:h-64">
@@ -90,6 +108,7 @@
                                     if (!scenes.length) return;
 
                                     const nodes = [...player.querySelectorAll('[data-story-scene]')];
+                                    const images = [...player.querySelectorAll('[data-story-image]')];
                                     const toggle = player.querySelector('[data-story-toggle]');
                                     const iconPlay = player.querySelector('[data-icon-play]');
                                     const iconPause = player.querySelector('[data-icon-pause]');
@@ -106,6 +125,9 @@
                                         nodes.forEach((node, i) => {
                                             node.classList.toggle('hidden', i !== index);
                                             node.classList.toggle('opacity-60', i !== index);
+                                        });
+                                        images.forEach((img) => {
+                                            img.classList.toggle('hidden', Number(img.dataset.sceneIndex) !== index);
                                         });
                                         current.textContent = index + 1;
                                         progress.style.width = (((index + 1) / scenes.length) * 100) + '%';

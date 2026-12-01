@@ -84,6 +84,35 @@ class SurahStoryTest extends TestCase
     }
 
     /** @test */
+    public function the_story_page_shows_a_picture_for_each_scene(): void
+    {
+        $this->seed(SurahSeeder::class);
+        $child = $this->child();
+
+        $surah = Surah::where('number', 105)->firstOrFail();
+
+        SurahStory::create([
+            'surah_id' => $surah->id,
+            'tagline' => 'كيف حمى الله بيته من جيش الفيل؟',
+            'story' => "جاء أبرهة بجيش عظيم فيه فيل ضخم ليهدم الكعبة.\nثم أرسل الله طيوراً تحمل حجارة من طين.",
+            'lessons' => ['الله يحمي ما يشاء'],
+            'keywords' => [['word' => 'أبابيل', 'meaning' => 'جماعات متتابعة']],
+            'images' => [
+                1 => 'images/surah-stories/105-1.jpg',
+                2 => 'images/surah-stories/105-2.jpg',
+            ],
+            'source' => 'إعداد فريق رُسوخ',
+        ]);
+
+        $this->actingAs($child)
+            ->get(route('child.surahs.show', ['surah' => $surah->number]))
+            ->assertOk()
+            ->assertSee('images/surah-stories/105-1.jpg', false)
+            ->assertSee('images/surah-stories/105-2.jpg', false)
+            ->assertSee('data-story-image', false);
+    }
+
+    /** @test */
     public function a_story_without_a_surah_story_returns_404(): void
     {
         $this->seed(SurahSeeder::class);
