@@ -58,7 +58,8 @@ class SecurityHeaders
             "media-src 'self' https://verses.quran.com https://*.quran.com",
             "font-src 'self' data: https://fonts.gstatic.com",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'".($remoteTilawa ? ' https://tilawa.dev' : ''),
+            // blob: لازم لأن محرك الصوت يحمّل AudioWorklet من blob (بالإضافة لـwasm-unsafe-eval)
+            "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:".($remoteTilawa ? ' https://tilawa.dev' : ''),
             "worker-src 'self' blob:",
             "connect-src 'self' https://verses.quran.com https://api.quran.com".($remoteTilawa ? ' https://tilawa.dev' : ''),
         ]);

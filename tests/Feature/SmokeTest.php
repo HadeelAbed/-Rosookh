@@ -160,6 +160,7 @@ class SmokeTest extends TestCase
         $policy = $this->get(route('login'))->assertOk()->headers->get('Content-Security-Policy');
 
         $this->assertStringContainsString("'wasm-unsafe-eval'", (string) $policy);
+        $this->assertStringContainsString("'wasm-unsafe-eval' blob:", (string) $policy);
         $this->assertStringContainsString("worker-src 'self' blob:", (string) $policy);
     }
 
