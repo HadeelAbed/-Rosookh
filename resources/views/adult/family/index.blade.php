@@ -88,6 +88,24 @@
                         </div>
                     </div>
 
+                    {{-- تعديل الاسم أو سنة الميلاد بعد إضافة الطفل --}}
+                    <details class="mt-3 rounded-xl border border-rosookh-border bg-rosookh-surface2/40 px-4 py-2">
+                        <summary class="cursor-pointer text-sm text-rosookh-textMuted">تعديل الاسم أو العمر</summary>
+                        <form method="POST" action="{{ route('adult.family.update', $child) }}" class="mt-3 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-end">
+                            @csrf
+                            @method('PATCH')
+                            <div>
+                                <label for="edit-nickname-{{ $child->id }}" class="label">اسم الطفل</label>
+                                <input id="edit-nickname-{{ $child->id }}" name="nickname" type="text" class="input" maxlength="50" required value="{{ $child->childProfile?->nickname ?? $child->name }}">
+                            </div>
+                            <div>
+                                <label for="edit-birth-{{ $child->id }}" class="label">سنة الميلاد</label>
+                                <input id="edit-birth-{{ $child->id }}" name="birth_year" type="number" class="input" min="{{ now()->year - 18 }}" max="{{ now()->year }}" value="{{ $child->childProfile?->birth_year }}">
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-primary">حفظ التعديل</button>
+                        </form>
+                    </details>
+
                     @php($childPlan = $child->memorizationPlans->first())
                     @php($nextTask = $childPlan?->getNextItem())
                     <div class="mt-4 pt-4 border-t border-rosookh-border space-y-3">

@@ -185,6 +185,37 @@ class FamilyController extends Controller
     }
 
     /**
+     * تعديل اسم الطفل أو سنة ميلاده بعد إضافته.
+     */
+    public function update(Request $request, User $child): RedirectResponse
+    {
+        abort_unless($this->isLinked($child), 403);
+
+        $data = $request->validate([
+            'nickname' => ['required', 'string', 'max:50'],
+            'birth_year' => ['nullable', 'integer', 'min:'.(now()->year - 18), 'max:'.now()->year],
+        ], [], [
+            'nickname' => 'اسم الطفل',
+            'birth_year' => 'سنة الميلاد',
+        ]);
+
+        $attributes = ['nickname' => $data['nickname']];
+
+        // ترك سنة الميلاد فارغة لا يمحو العمر المحفوظ، فقط لا يغيّره.
+        if (! empty($data['birth_year'])) {
+            $attributes['birth_year'] = (int) $data['birth_year'];
+        }
+
+        $child->childProfile()->updateOrCreate(['user_id' => $child->id], $attributes);
+
+        if ($child->name !== $data['nickname']) {
+            $child->update(['name' => $data['nickname']]);
+        }
+
+        return back()->with('success', 'تم تحديث بيانات '.$data['nickname'].'.');
+    }
+
+    /**
      * تحديد/تغيير جنس الطفل حتى تُخاطبه الواجهة والأصوات بالصيغة المناسبة.
      */
     public function updateGender(Request $request, User $child): RedirectResponse
