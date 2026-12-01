@@ -35,6 +35,29 @@ if (root) {
         statusEl.textContent = text;
     }
 
+    // عند الفشل نعرض تفاصيل قابلة للنسخ حتى نعرف السبب الحقيقي بدل تخمينه.
+    function showDiagnostics(text) {
+        const box = root.querySelector('[data-tilawa-detail]');
+        const copy = root.querySelector('[data-tilawa-copy]');
+
+        if (box) {
+            box.textContent = text;
+            box.classList.remove('hidden');
+        }
+
+        if (copy) {
+            copy.classList.remove('hidden');
+            copy.onclick = async () => {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    copy.textContent = 'تم النسخ ✓';
+                } catch (error) {
+                    copy.textContent = 'حدّد النص وانسخه يدوياً';
+                }
+            };
+        }
+    }
+
     // فحص بديهي قبل تنزيل 68MB: نوضّح للمستخدم ليش ما رح يشتغل بدل رسالة مبهمة.
     function environmentIssue() {
         if (!window.isSecureContext) {
@@ -180,31 +203,39 @@ if (root) {
 
         let loadError = null;
 
-        // محاولتان: تنزيل 68MB يتعثّر مع أي تقطيع بالشبكة، فإعادة المحاولة مرة تلقائياً توفّر على المستخدم.
-        for (let attempt = 1; attempt <= 2; attempt++) {
-            try {
-                if (!state.sdk) state.sdk = await import('@tilawa/core/web');
+        // جرّب الطبقة المطلوبة، وإذا فشلت جرّب النسخة المصغّرة (25MB) — أحياناً حجم 68MB هو المشكلة.
+        const requestedTier = root.dataset.tier || 'auto';
+        const tiers = requestedTier === 'lite' ? ['lite'] : [requestedTier, 'lite'];
 
-                state.tilawa = await state.sdk.createTilawa({
-                    tier: root.dataset.tier || 'auto',
-                    assetBase: root.dataset.assetBase || undefined,
-                    onProgress: (progress) => {
-                        const pct = Math.round((progress.fraction || 0) * 100);
-                        barEl.style.width = pct + '%';
-                        say(`نحمّل المحرك مرة واحدة… ${pct}%`);
-                    },
-                });
+        for (const tier of tiers) {
+            for (let attempt = 1; attempt <= 2; attempt++) {
+                try {
+                    if (!state.sdk) state.sdk = await import('@tilawa/core/web');
 
-                loadError = null;
-                break;
-            } catch (error) {
-                loadError = error;
-                console.error('[tilawa-pilot] load failed (attempt ' + attempt + ')', error);
+                    state.tilawa = await state.sdk.createTilawa({
+                        tier,
+                        assetBase: root.dataset.assetBase || undefined,
+                        onProgress: (progress) => {
+                            const pct = Math.round((progress.fraction || 0) * 100);
+                            barEl.style.width = pct + '%';
+                            const label = tier === 'lite' ? 'النسخة المصغّرة' : 'المحرك';
+                            say(`نحمّل ${label} مرة واحدة… ${pct}%`);
+                        },
+                    });
 
-                if (attempt === 1) {
-                    await new Promise((resolve) => window.setTimeout(resolve, 1200));
+                    loadError = null;
+                    break;
+                } catch (error) {
+                    loadError = error;
+                    console.error(`[tilawa-pilot] load failed (tier ${tier}, attempt ${attempt})`, error);
+
+                    if (attempt === 1) {
+                        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+                    }
                 }
             }
+
+            if (!loadError) break;
         }
 
         if (loadError) {
@@ -212,8 +243,17 @@ if (root) {
             startBtn.disabled = false;
             window.__tilawaPilotError = loadError;
 
-            const stage = loadError?.stage === 'reference' ? 'ملف مرجع القرآن' : 'ملف المحرك (25–68MB)';
-            say(`ما قدرنا ننزّل ${stage}. تأكد من الإنترنت وأعد المحاولة، أو استخدم التسميع العادي — شغّال. (${loadError?.stage || loadError?.message || loadError})`);
+            const detail = [
+                'stage: ' + (loadError?.stage || '-'),
+                'name: ' + (loadError?.name || '-'),
+                'message: ' + (loadError?.message || '-'),
+                'cause: ' + (loadError?.cause?.message || loadError?.cause || '-'),
+                'online: ' + navigator.onLine,
+                'tier: ' + requestedTier,
+            ].join('\n');
+
+            showDiagnostics(detail);
+            say('ما قدرنا نحمّل المحرك. جرّب مرة ثانية، أو ابعت التشخيص الظاهر تحت — التسميع العادي شغّال.');
 
             return;
         }

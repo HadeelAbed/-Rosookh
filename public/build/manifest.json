@@ -13,7 +13,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DTuhGKCf.css",
+    "file": "assets/app-LeKR1goY.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -24,7 +24,7 @@
     "isEntry": true
   },
   "resources/js/tilawa-pilot.js": {
-    "file": "assets/tilawa-pilot-Bvv3Bmc8.js",
+    "file": "assets/tilawa-pilot-CjrQRAwQ.js",
     "name": "tilawa-pilot",
     "src": "resources/js/tilawa-pilot.js",
     "isEntry": true,

@@ -75,6 +75,14 @@
                 </div>
 
                 <p data-tilawa-status class="mt-2 text-xs text-rosookh-textMuted"></p>
+
+                <pre data-tilawa-detail dir="ltr"
+                     class="mt-2 hidden max-h-40 overflow-auto rounded-lg bg-white/70 p-2 text-left text-[0.65rem] leading-5 text-rosookh-textMuted"></pre>
+                <button type="button" data-tilawa-copy
+                        class="mt-2 hidden rounded-lg border border-rosookh-border px-2 py-1 text-[0.65rem] text-rosookh-textMuted">
+                    نسخ التشخيص
+                </button>
+
                 <p class="mt-1 text-[0.65rem] text-rosookh-textMuted">
                     لا يقيّم التجويد أو المخارج. محرك التسميع: Tilawa — CC BY 4.0 · tilawa.dev
                 </p>
