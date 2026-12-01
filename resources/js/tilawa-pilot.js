@@ -179,6 +179,40 @@ if (root) {
         }
     }
 
+    async function microphoneDenied() {
+        try {
+            const status = await navigator.permissions.query({ name: 'microphone' });
+
+            return status.state === 'denied';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    async function microphoneFailed(error) {
+        window.__tilawaPilotError = error;
+        console.error('[tilawa-pilot] microphone failed', error);
+
+        // نوقف أولاً حتى لا تستبدل رسالة الإيقاف سبب الفشل
+        await stop(false);
+
+        const reason = error?.reason || '';
+        const message = reason === 'denied'
+            ? 'الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون/القفل بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.'
+            : reason === 'insecure-context'
+                ? 'الميكروفون يحتاج فتح الصفحة عبر https أو localhost.'
+                : 'ما قدرنا نفتح الميكروفون (' + (reason || error?.message || 'سبب غير معروف') + '). تأكد أنه موصول ومش مستخدم بتطبيق ثاني.';
+
+        showDiagnostics([
+            'stage: microphone',
+            'name: ' + (error?.name || '-'),
+            'reason: ' + (reason || '-'),
+            'message: ' + (error?.message || '-'),
+        ].join('\n'));
+
+        say(message);
+    }
+
     function lockLegacyMic(locked) {
         document.querySelectorAll('.recite-mic-btn').forEach((btn) => {
             btn.disabled = locked;
@@ -196,10 +230,28 @@ if (root) {
             return;
         }
 
+        if (await microphoneDenied()) {
+            say('الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.');
+
+            return;
+        }
+
         startBtn.disabled = true;
         progressWrap.classList.remove('hidden');
         barEl.style.width = '0%';
         say('نجهّز محرك التسميع على الجهاز…');
+
+        // نحجز الميكروفون ضمن نفس الضغطة قبل تنزيل المحرك (iOS Safari يحتاج ذلك).
+        let prepared = null;
+        try {
+            if (!state.sdk) state.sdk = await import('@tilawa/core/web');
+            prepared = state.sdk.prepareMicrophone?.() || null;
+        } catch (error) {
+            progressWrap.classList.add('hidden');
+            await microphoneFailed(error);
+
+            return;
+        }
 
         let loadError = null;
 
@@ -239,6 +291,7 @@ if (root) {
         }
 
         if (loadError) {
+            prepared?.release?.();
             progressWrap.classList.add('hidden');
             startBtn.disabled = false;
             window.__tilawaPilotError = loadError;
@@ -274,12 +327,11 @@ if (root) {
         session.subscribe(handleEvent);
 
         try {
-            state.mic = await state.tilawa.listen(session);
+            state.mic = await state.tilawa.listen(session, prepared ? { prepared } : undefined);
+            prepared = null;
         } catch (error) {
-            window.__tilawaPilotError = error;
-            console.error('[tilawa-pilot] microphone failed', error);
-            say('لم نستطع فتح الميكروفون: ' + (error?.reason || error?.message || error));
-            stop();
+            prepared?.release?.();
+            await microphoneFailed(error);
 
             return;
         }
@@ -290,7 +342,7 @@ if (root) {
         lockLegacyMic(true);
     }
 
-    async function stop() {
+    async function stop(announce = true) {
         state.running = false;
 
         if (state.currentSlide !== -1) rateSlide(state.currentSlide);
@@ -320,11 +372,30 @@ if (root) {
         startBtn.classList.remove('hidden');
         startBtn.disabled = false;
         stopBtn.classList.add('hidden');
-        say('توقف التسميع الدقيق — تقدر تشغّله من جديد أو تستخدم المايك العادي.');
+
+        if (announce) {
+            say('توقف التسميع الدقيق — تقدر تشغّله من جديد أو تستخدم المايك العادي.');
+        }
+    }
+
+    // نحمّل حزمة المحرك أثناء وقت الفراغ (‏~287KB مضغوطة) حتى نقدر نحجز الميكروفون
+    // داخل نفس ضغطة الزر، بلا ما تتأخر الصفحة عند أول فتح.
+    const preloadSdk = () => {
+        import('@tilawa/core/web')
+            .then((sdk) => {
+                state.sdk = sdk;
+            })
+            .catch(() => {});
+    };
+
+    if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(preloadSdk, { timeout: 4000 });
+    } else {
+        window.setTimeout(preloadSdk, 1500);
     }
 
     startBtn.addEventListener('click', start);
-    stopBtn.addEventListener('click', stop);
+    stopBtn.addEventListener('click', () => stop());
 
     window.addEventListener('pagehide', () => {
         if (state.running) stop();

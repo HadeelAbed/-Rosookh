@@ -24,11 +24,13 @@
     "isEntry": true
   },
   "resources/js/tilawa-pilot.js": {
-    "file": "assets/tilawa-pilot-CjrQRAwQ.js",
+    "file": "assets/tilawa-pilot-Dmh6p8n_.js",
     "name": "tilawa-pilot",
     "src": "resources/js/tilawa-pilot.js",
     "isEntry": true,
     "dynamicImports": [
+      "node_modules/@tilawa/core/dist/web.js",
+      "node_modules/@tilawa/core/dist/web.js",
       "node_modules/@tilawa/core/dist/web.js"
     ]
   }
