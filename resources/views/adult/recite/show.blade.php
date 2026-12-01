@@ -40,7 +40,7 @@
                     <span id="progress-text">1 من {{ $ayahs->count() }}</span>
                 </div>
                 <div class="w-full h-2 bg-rosookh-border rounded-full overflow-hidden">
-                    <div id="progress-bar" class="h-full bg-rosookh-primary rounded-full transition-all duration-300" style="width: {{ 100 / $ayahs->count() }}%"></div>
+                    <div id="progress-bar" class="h-full bg-rosookh-primary rounded-full transition-all duration-300" style="width: {{ 100 / max(1, $ayahs->count()) }}%"></div>
                 </div>
             </div>
 
@@ -48,8 +48,8 @@
             <div id="tilawa-pilot"
                  class="mt-5 rounded-2xl border border-rosookh-primary/25 bg-rosookh-bgDeep/50 p-4"
                  data-surah="{{ $surah->number }}"
-                 data-from="{{ $ayahs->first()->number_in_surah }}"
-                 data-to="{{ $ayahs->last()->number_in_surah }}"
+                 data-from="{{ $ayahs->first()?->number_in_surah ?? 1 }}"
+                 data-to="{{ $ayahs->last()?->number_in_surah ?? 1 }}"
                  data-tier="{{ config('services.tilawa.tier') }}"
                  data-asset-base="{{ config('services.tilawa.asset_base') }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">

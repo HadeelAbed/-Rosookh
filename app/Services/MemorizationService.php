@@ -213,27 +213,57 @@ class MemorizationService
             return [];
         }
 
-        $ayahsPerDay = $plan->daily_target_ayahs;
+        $ayahs = Ayah::whereBetween('page_number', [$plan->start_page, $plan->end_page])
+            ->orderBy('number_in_quran')
+            ->get();
+
+        $offset = 0;
+
+        return $this->chunkAyahsIntoDailyItems($ayahs, (int) $plan->daily_target_ayahs, $plan, $offset);
+    }
+
+    /**
+     * تقسيم آيات مرتّبة إلى مهام يومية، بلا ما تعبر المهمة حدود سورة.
+     *
+     * @param  Collection<int, Ayah>  $ayahs
+     */
+    protected function chunkAyahsIntoDailyItems(Collection $ayahs, int $ayahsPerDay, MemorizationPlan $plan, int &$offset): array
+    {
+        $ayahsPerDay = max(1, $ayahsPerDay);
         $items = [];
+        $chunk = collect();
 
-        for ($page = $plan->start_page; $page <= $plan->end_page; $page++) {
-            $pageAyahs = Ayah::inPage($page)->orderBy('number_in_quran')->get();
-            $total = $pageAyahs->count();
+        foreach ($ayahs as $ayah) {
+            $last = $chunk->last();
 
-            for ($i = 0; $i < $total; $i += $ayahsPerDay) {
-                $chunk = $pageAyahs->slice($i, $ayahsPerDay);
-                $items[] = [
-                    'surah_id' => $chunk->first()->surah_id,
-                    'ayah_start' => $chunk->first()->number_in_surah,
-                    'ayah_end' => $chunk->last()->number_in_surah,
-                    'ayahs_count' => $chunk->count(),
-                    'target_date' => $plan->start_date->copy()->addDays(count($items)),
-                    'status' => 'pending',
-                ];
+            if ($last && ($chunk->count() >= $ayahsPerDay || $last->surah_id !== $ayah->surah_id)) {
+                $items[] = $this->dailyItemFrom($chunk, $plan, $offset++);
+                $chunk = collect();
             }
+
+            $chunk->push($ayah);
+        }
+
+        if ($chunk->isNotEmpty()) {
+            $items[] = $this->dailyItemFrom($chunk, $plan, $offset++);
         }
 
         return $items;
+    }
+
+    /**
+     * @param  Collection<int, Ayah>  $chunk
+     */
+    protected function dailyItemFrom(Collection $chunk, MemorizationPlan $plan, int $offset): array
+    {
+        return [
+            'surah_id' => $chunk->first()->surah_id,
+            'ayah_start' => $chunk->first()->number_in_surah,
+            'ayah_end' => $chunk->last()->number_in_surah,
+            'ayahs_count' => $chunk->count(),
+            'target_date' => $plan->start_date->copy()->addDays($offset),
+            'status' => 'pending',
+        ];
     }
 
     protected function generateCustomItems(MemorizationPlan $plan): array
@@ -259,19 +289,9 @@ class MemorizationService
             ->orderBy('number_in_quran')
             ->get();
 
-        for ($i = 0; $i < $range->count(); $i += $ayahsPerDay) {
-            $chunk = $range->slice($i, $ayahsPerDay);
-            $items[] = [
-                'surah_id' => $chunk->first()->surah_id,
-                'ayah_start' => $chunk->first()->number_in_surah,
-                'ayah_end' => $chunk->last()->number_in_surah,
-                'ayahs_count' => $chunk->count(),
-                'target_date' => $plan->start_date->copy()->addDays(count($items)),
-                'status' => 'pending',
-            ];
-        }
+        $offset = 0;
 
-        return $items;
+        return $this->chunkAyahsIntoDailyItems($range, (int) $ayahsPerDay, $plan, $offset);
     }
 
     /**
@@ -367,6 +387,19 @@ class MemorizationService
 
             return $session->fresh();
         });
+    }
+
+    /**
+     * تأخير المراجعة الموحّد لكل مسارات التسميع (الكبير والطفل).
+     * المتقنة ٣ أيام، الجيدة يوماً، والمتعثرة تبقى مستحقة اليوم.
+     */
+    public function reviewDelayForRating(string $rating): int
+    {
+        return match ($rating) {
+            'perfect' => 3,
+            'good' => 1,
+            default => 0,
+        };
     }
 
     /**

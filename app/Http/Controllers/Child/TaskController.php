@@ -106,7 +106,8 @@ class TaskController extends Controller
         if ($existing) {
             $existing->update([
                 'duration_seconds' => $existing->duration_seconds + $seconds,
-                'ayahs_count' => $planItem->ayahs_count,
+                // الاستماع والقراءة نشاط تدريبي، لا تُحسب آيات محفوظة
+                'ayahs_count' => 0,
                 'ended_at' => now(),
             ]);
             $session = $existing;
@@ -119,7 +120,8 @@ class TaskController extends Controller
                 'started_at' => now()->subSeconds($seconds),
                 'ended_at' => now(),
                 'duration_seconds' => $seconds,
-                'ayahs_count' => $planItem->ayahs_count,
+                // الاستماع والقراءة نشاط تدريبي، لا تُحسب آيات محفوظة
+                'ayahs_count' => 0,
                 'metadata' => [
                     'activity' => $activity,
                     'plan_item_id' => $planItem->id,

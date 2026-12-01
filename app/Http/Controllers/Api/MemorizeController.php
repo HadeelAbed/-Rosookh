@@ -112,14 +112,14 @@ class MemorizeController extends Controller
             'notes' => $request->notes,
         ]);
 
-        // كل آية محفوظة تدخل دورة المراجعة: المتقنة تُراجع غداً، والتي تحتاج عملاً تُراجع اليوم
+        // كل آية محفوظة تدخل دورة المراجعة بنفس تأخير بقية المسارات
         foreach ($sessionAyahs as $sessionAyah) {
             $service->scheduleReview(
                 $session->user_id,
                 $sessionAyah->ayah_id,
                 $session->id,
                 $currentItem?->id,
-                $sessionAyah->is_perfect ? 1 : 0
+                $service->reviewDelayForRating($sessionAyah->is_perfect ? 'perfect' : 'needs_review')
             );
         }
 

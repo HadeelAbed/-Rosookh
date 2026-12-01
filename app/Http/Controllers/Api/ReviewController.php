@@ -22,9 +22,9 @@ class ReviewController extends Controller
             ->with('ayah.surah');
 
         if ($filter === 'overdue') {
-            $query->where('due_date', '<', now()->toDateString());
+            $query->whereDate('due_date', '<', today());
         } elseif ($filter === 'due') {
-            $query->where('due_date', '<=', now()->toDateString());
+            $query->whereDate('due_date', '<=', today());
         }
 
         $reviews = $query->orderBy('due_date')
@@ -82,11 +82,11 @@ class ReviewController extends Controller
         $total = ReviewQueue::where('user_id', $userId)->count();
         $due = ReviewQueue::where('user_id', $userId)
             ->where('status', 'due')
-            ->where('due_date', '<=', now()->toDateString())
+            ->whereDate('due_date', '<=', today())
             ->count();
         $overdue = ReviewQueue::where('user_id', $userId)
             ->where('status', 'due')
-            ->where('due_date', '<', now()->toDateString())
+            ->whereDate('due_date', '<', today())
             ->count();
         $completed = ReviewQueue::where('user_id', $userId)
             ->where('status', 'completed')
@@ -104,7 +104,7 @@ class ReviewController extends Controller
             'average_ease_factor' => round($avgEase ?? 2.5, 1),
             'due_today' => ReviewQueue::where('user_id', $userId)
                 ->where('status', 'due')
-                ->where('due_date', now()->toDateString())
+                ->whereDate('due_date', today())
                 ->count(),
         ]);
     }

@@ -19,7 +19,7 @@ class ReviewController extends Controller
 
         $reviews = ReviewQueue::where('user_id', $child->id)
             ->where('status', 'due')
-            ->where('due_date', '<=', today())
+            ->whereDate('due_date', '<=', today())
             ->with('ayah.surah')
             ->orderBy('due_date')
             ->orderBy('interval_days')
@@ -31,7 +31,7 @@ class ReviewController extends Controller
             'overdueCount' => $reviews->filter(fn (ReviewQueue $review) => $review->isOverdue())->count(),
             'nextDueDate' => ReviewQueue::where('user_id', $child->id)
                 ->where('status', 'due')
-                ->where('due_date', '>', today())
+                ->whereDate('due_date', '>', today())
                 ->min('due_date'),
             'totalStars' => $profile?->total_stars ?? 0,
         ]);

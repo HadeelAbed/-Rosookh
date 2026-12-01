@@ -92,6 +92,11 @@ class ReciteController extends Controller
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
+        // إعادة الإرسال (ضعف ضغطة أو إعادة تحميل) ما تُحسب جلسة ثانية
+        if ($session->status === 'completed') {
+            return response()->json($session->fresh());
+        }
+
         $perfectCount = 0;
         $mistakesCount = 0;
 
@@ -146,13 +151,13 @@ class ReciteController extends Controller
             if ($existing) {
                 $service->completeReview($existing, $score);
             } else {
-                // آية جديدة في دورة المراجعة: المتقنة تُراجع غداً، والتي تحتاج عملاً اليوم
+                // آية جديدة في دورة المراجعة بنفس تأخير مسار الطفل (متقنة ٣ أيام، جيدة يوماً، متعثرة اليوم)
                 $service->scheduleReview(
                     $session->user_id,
                     $rating['ayah_id'],
                     $session->id,
                     null,
-                    $rating['rating'] === 'perfect' ? 1 : 0
+                    $service->reviewDelayForRating($rating['rating'])
                 );
             }
         }

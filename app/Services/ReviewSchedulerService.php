@@ -148,7 +148,7 @@ class ReviewSchedulerService
     {
         return ReviewQueue::where('user_id', $user->id)
             ->where('status', 'due')
-            ->where('due_date', '<=', now()->toDateString())
+            ->whereDate('due_date', '<=', today())
             ->with(['ayah.surah'])
             ->orderBy('due_date')
             ->orderBy('interval_days') // Prioritize shorter intervals
@@ -163,7 +163,7 @@ class ReviewSchedulerService
     {
         return ReviewQueue::where('user_id', $user->id)
             ->where('status', 'due')
-            ->where('due_date', '<', now()->toDateString())
+            ->whereDate('due_date', '<', today())
             ->count();
     }
 
@@ -174,7 +174,7 @@ class ReviewSchedulerService
     {
         return ReviewQueue::where('user_id', $user->id)
             ->where('status', 'due')
-            ->where('due_date', now()->toDateString())
+            ->whereDate('due_date', today())
             ->count();
     }
 
@@ -252,7 +252,7 @@ class ReviewSchedulerService
     {
         return ReviewQueue::where('user_id', $user->id)
             ->where('status', 'due')
-            ->where('due_date', '<=', now()->toDateString())
+            ->whereDate('due_date', '<=', today())
             ->with(['ayah.surah'])
             ->orderBy('due_date')
             ->orderBy('interval_days')
