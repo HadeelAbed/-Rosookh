@@ -62,8 +62,9 @@
                             يتابعك كلمة بكلمة ويعلّم الكلمة الناقصة أو المختلفة. أول مرة ينزّل المحرك (25–68MB) وبعدها يشتغل أوفلاين، وصوتك ما يطلع من جهازك.
                         </p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-2">
+                    <div class="flex shrink-0 flex-wrap items-center gap-2">
                         <button type="button" data-tilawa-start class="btn-secondary text-sm">فعّل التسميع الدقيق</button>
+                        <button type="button" data-tilawa-mic-test class="btn-outline text-sm">اختبار الميكروفون (5 ثوان)</button>
                         <button type="button" data-tilawa-stop class="btn-outline hidden text-sm">إيقاف</button>
                     </div>
                 </div>
@@ -71,6 +72,14 @@
                 <div data-tilawa-progress class="mt-3 hidden">
                     <div class="h-2 overflow-hidden rounded-full bg-rosookh-border">
                         <div data-tilawa-bar class="h-full w-0 rounded-full bg-rosookh-primary transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <div data-tilawa-live class="mt-3 hidden flex-wrap items-center gap-2">
+                    <span class="h-2 w-2 animate-pulse rounded-full bg-rosookh-blush"></span>
+                    <span data-tilawa-live-text class="text-xs text-rosookh-textMuted">أنا أسمعك…</span>
+                    <div data-tilawa-level-wrap class="hidden h-2 w-40 overflow-hidden rounded-full bg-rosookh-border">
+                        <div data-tilawa-level class="h-full w-0 rounded-full bg-rosookh-leaf"></div>
                     </div>
                 </div>
 

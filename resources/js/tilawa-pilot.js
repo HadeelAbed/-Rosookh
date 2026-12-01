@@ -10,6 +10,11 @@ if (root) {
     const statusEl = root.querySelector('[data-tilawa-status]');
     const progressWrap = root.querySelector('[data-tilawa-progress]');
     const barEl = root.querySelector('[data-tilawa-bar]');
+    const liveWrap = root.querySelector('[data-tilawa-live]');
+    const liveText = root.querySelector('[data-tilawa-live-text]');
+    const levelWrap = root.querySelector('[data-tilawa-level-wrap]');
+    const levelBar = root.querySelector('[data-tilawa-level]');
+    const micTestBtn = root.querySelector('[data-tilawa-mic-test]');
 
     const slides = Array.from(document.querySelectorAll('.recite-ayah'));
     const ayahNumbers = slides.map((slide) => Number(slide.dataset.ayahNumber));
@@ -34,6 +39,182 @@ if (root) {
     function say(text) {
         statusEl.textContent = text;
     }
+
+    // مؤشر حي: مستوى صوت المايك + متابعة آخر حدث، حتى يكون واضح هل بنلقط صوت ولا لا.
+    const live = { raf: null, wired: [], watchdog: null, lastLoud: 0, lastEvent: 0 };
+
+    function levelOf(analyser, samples) {
+        analyser.getFloatTimeDomainData(samples);
+
+        let sum = 0;
+        for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+
+        return Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
+    }
+
+    function startMeter(stream, context) {
+        try {
+            const analyser = context.createAnalyser();
+            analyser.fftSize = 1024;
+
+            const source = context.createMediaStreamSource(stream);
+            source.connect(analyser);
+
+            live.wired = [source, analyser];
+            levelWrap.classList.remove('hidden');
+
+            const samples = new Float32Array(analyser.fftSize);
+
+            const tick = () => {
+                const pct = levelOf(analyser, samples);
+                levelBar.style.width = pct + '%';
+
+                if (pct >= 8) live.lastLoud = Date.now();
+
+                live.raf = window.requestAnimationFrame(tick);
+            };
+
+            tick();
+        } catch (error) {
+            console.warn('[tilawa-pilot] level meter unavailable', error);
+        }
+    }
+
+    function startLive() {
+        liveWrap.classList.remove('hidden');
+        liveWrap.classList.add('flex');
+        levelBar.style.width = '0%';
+        live.lastEvent = Date.now();
+        live.lastLoud = 0;
+        liveText.textContent = 'أنا أسمعك… اقرأ بصوت واضح.';
+
+        live.watchdog = window.setInterval(() => {
+            if (!state.running) return;
+
+            const now = Date.now();
+
+            if (!live.lastLoud) {
+                if (now - live.lastEvent > 9000) {
+                    liveText.textContent = 'ما وصلنا أي صوت من المايك — تأكد أنه مفتوح ومش مكتوم.';
+                }
+
+                return;
+            }
+
+            if (now - live.lastLoud > 6000) {
+                liveText.textContent = 'الصوت واصل، بس في سكوت ' + Math.round((now - live.lastLoud) / 1000) + ' ثوان — اقرأ بصوت أوضح.';
+            } else if (now - live.lastEvent > 12000) {
+                liveText.textContent = 'أسمع صوتك، بس المحرك لسا ما تعرّف على كلمة — اقرأ أوضح وبتمهّل.';
+            } else {
+                liveText.textContent = 'أنا أسمعك… كمّل التلاوة.';
+            }
+        }, 2000);
+    }
+
+    function stopLive() {
+        window.clearInterval(live.watchdog);
+        live.watchdog = null;
+        window.cancelAnimationFrame(live.raf);
+        live.raf = null;
+
+        live.wired.forEach((node) => {
+            try {
+                node.disconnect();
+            } catch (error) {
+                // العقدة ممكن تكون مفصولة أصلاً
+            }
+        });
+
+        live.wired = [];
+        levelBar.style.width = '0%';
+        levelWrap.classList.add('hidden');
+        liveWrap.classList.add('hidden');
+        liveWrap.classList.remove('flex');
+    }
+
+    // تجربة سريعة بدون تحميل المحرك: 5 ثوان تثبت إذا المايك يلقط صوت ولا لا.
+    async function testMicrophone() {
+        if (state.running) return;
+
+        micTestBtn.disabled = true;
+        say('نختبر الميكروفون… اتكلم بصوت عادي 5 ثوان.');
+
+        let stream = null;
+        let context = null;
+
+        // لو ما رد المتصفح على طلب الان، نرجّع الزر ونوضّح بدل ما يضل معلّق
+        const request = navigator.mediaDevices.getUserMedia({ audio: true });
+        const timeout = new Promise((resolve, reject) => {
+            window.setTimeout(() => {
+                const error = new Error('لم يصل رد من المتصفح بخصوص إذن الميكروفون.');
+                error.name = 'MicrophoneError';
+                error.reason = 'timeout';
+                reject(error);
+            }, 20000);
+        });
+
+        try {
+            stream = await Promise.race([request, timeout]);
+            context = new (window.AudioContext || window.webkitAudioContext)();
+            await context.resume?.();
+        } catch (error) {
+            // لو وصل الستريم بعد المهلة، نسكّر التراكات حتى ما يبقى المايك مفتوح
+            request.then((late) => late.getTracks().forEach((track) => track.stop())).catch(() => {});
+            micTestBtn.disabled = false;
+            await microphoneFailed(error);
+
+            return;
+        }
+
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 1024;
+
+        const source = context.createMediaStreamSource(stream);
+        source.connect(analyser);
+
+        const samples = new Float32Array(analyser.fftSize);
+        const startedAt = Date.now();
+        let peak = 0;
+        let raf = null;
+
+        levelWrap.classList.remove('hidden');
+
+        const tick = () => {
+            const pct = levelOf(analyser, samples);
+            peak = Math.max(peak, pct);
+            levelBar.style.width = pct + '%';
+
+            if (Date.now() - startedAt < 5000) {
+                raf = window.requestAnimationFrame(tick);
+            }
+        };
+
+        tick();
+
+        window.setTimeout(async () => {
+            window.cancelAnimationFrame(raf);
+
+            try {
+                source.disconnect();
+                analyser.disconnect();
+            } catch (error) {
+                // تم الفصل
+            }
+
+            stream.getTracks().forEach((track) => track.stop());
+            await context.close?.();
+
+            levelBar.style.width = '0%';
+            levelWrap.classList.add('hidden');
+            micTestBtn.disabled = false;
+
+            say(peak >= 10
+                ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). فعّل التسميع الدقيق وابدأ.'
+                : 'الميكروفون مفتوح بس ما وصلنا صوت — تأكد من اختيار المايك الصحيح أو قرّب منه.');
+        }, 5100);
+    }
+
+    micTestBtn?.addEventListener('click', testMicrophone);
 
     // عند الفشل نعرض تفاصيل قابلة للنسخ حتى نعرف السبب الحقيقي بدل تخمينه.
     function showDiagnostics(text) {
@@ -147,6 +328,8 @@ if (root) {
     function handlePosition(expected) {
         if (!expected) return;
 
+        live.lastEvent = Date.now();
+
         const index = ayahNumbers.indexOf(Number(expected.ayah));
         if (index === -1) return;
 
@@ -201,7 +384,9 @@ if (root) {
             ? 'الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون/القفل بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.'
             : reason === 'insecure-context'
                 ? 'الميكروفون يحتاج فتح الصفحة عبر https أو localhost.'
-                : 'ما قدرنا نفتح الميكروفون (' + (reason || error?.message || 'سبب غير معروف') + '). تأكد أنه موصول ومش مستخدم بتطبيق ثاني.';
+                : reason === 'timeout'
+                    ? 'المتصفح لسا ينتظر إذن الميكروفون — اضغط «السماح» في النافذة اللي فوق، أو من أيقونة القفل بجانب العنوان، وبعدين جرّب من جديد.'
+                    : 'ما قدرنا نفتح الميكروفون (' + (reason || error?.message || 'سبب غير معروف') + '). تأكد أنه موصول ومش مستخدم بتطبيق ثاني.';
 
         showDiagnostics([
             'stage: microphone',
@@ -251,6 +436,34 @@ if (root) {
             await microphoneFailed(error);
 
             return;
+        }
+
+        // نحتفظ بالستريم والسياق لنعرض مستوى الصوت أثناء الاستماع.
+        let preparedStream = null;
+        const preparedContext = prepared?.context || null;
+
+        // ننتظر إذن الميكروفون فعلياً قبل تنزيل المحرك (وبحد أقصى 20 ثانية)
+        if (prepared) {
+            try {
+                preparedStream = await Promise.race([
+                    prepared.stream,
+                    new Promise((resolve, reject) => {
+                        window.setTimeout(() => {
+                            const error = new Error('لم يصل رد من المتصفح بخصوص إذن الميكروفون.');
+                            error.name = 'MicrophoneError';
+                            error.reason = 'timeout';
+                            reject(error);
+                        }, 20000);
+                    }),
+                ]);
+            } catch (error) {
+                prepared.release?.();
+                progressWrap.classList.add('hidden');
+                startBtn.disabled = false;
+                await microphoneFailed(error);
+
+                return;
+            }
         }
 
         let loadError = null;
@@ -340,10 +553,16 @@ if (root) {
         startBtn.classList.add('hidden');
         stopBtn.classList.remove('hidden');
         lockLegacyMic(true);
+        startLive();
+
+        if (preparedStream && preparedContext) {
+            startMeter(preparedStream, preparedContext);
+        }
     }
 
     async function stop(announce = true) {
         state.running = false;
+        stopLive();
 
         if (state.currentSlide !== -1) rateSlide(state.currentSlide);
 
