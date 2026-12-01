@@ -963,7 +963,24 @@ document.addEventListener('DOMContentLoaded', () => {
         return `rosookh.tasmee.${SURAH_NUMBER}`;
     }
 
+    let saveTimer = null;
+
+    // الحفظ في التخزين المحلي عملية متزامنة: نؤجلها قليلاً حتى لا تتكرر مع كل كلمة
+    function scheduleSaveProgress() {
+        if (saveTimer) return;
+
+        saveTimer = setTimeout(() => {
+            saveTimer = null;
+            saveProgress();
+        }, 400);
+    }
+
     function saveProgress() {
+        if (saveTimer) {
+            clearTimeout(saveTimer);
+            saveTimer = null;
+        }
+
         try {
             localStorage.setItem(progressKey(), JSON.stringify({
                 ayah: idx,
@@ -998,14 +1015,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const entry = flat[index];
         if (!entry) return;
 
+        // نعدّ كلمات الآية نفسها فقط (قبل الكلمة وبعدها) بدل مسح كل كلمات الصفحة
         let count = 0;
-        flat.forEach(item => {
-            if (item.ayahIndex === entry.ayahIndex && item.span.classList.contains('is-ok')) count++;
-        });
+
+        for (let i = index; i >= 0 && flat[i].ayahIndex === entry.ayahIndex; i--) {
+            if (flat[i].span.classList.contains('is-ok')) count++;
+        }
+        for (let i = index + 1; i < flat.length && flat[i].ayahIndex === entry.ayahIndex; i++) {
+            if (flat[i].span.classList.contains('is-ok')) count++;
+        }
 
         if (count > Number(savedRevealed[entry.ayahIndex] || 0)) {
             savedRevealed[entry.ayahIndex] = count;
-            saveProgress();
+            scheduleSaveProgress();
         }
     }
 
@@ -1201,7 +1223,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateCounter();
         progressEl.style.width = `${(currentAyah / Math.max(1, AYAHS.length - 1)) * 100}%`;
         gotoSelect.value = String(currentAyah);
-        saveProgress();
+        scheduleSaveProgress();
     }
 
     function renderAyah() {
@@ -1397,6 +1419,9 @@ document.addEventListener('DOMContentLoaded', () => {
         recognition.maxAlternatives = 1;
 
         recognition.onstart = () => {
+            // كل جلسة استماع ترقّم نتائجها من جديد — نبدأ العد من الصفر حتى لا تُتجاهل أول الكلمات
+            interimConsumed = new Map();
+
             micBtn.textContent = 'إيقاف الاستماع';
             micBtn.classList.add('bg-rosookh-blush');
             heardEl.textContent = 'أنا أسمعك… اتلُ الآية';
