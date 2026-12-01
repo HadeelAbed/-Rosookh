@@ -533,6 +533,9 @@
         let recognition = null;
         let micAlertTimer = null;
         let allRecited = false;
+        let restartTimer = null;
+        let restartFailures = 0;
+        let lastHeardAt = Date.now();
 
         Object.keys(boxByIndex).forEach(key => {
             const box = boxByIndex[key];
@@ -672,21 +675,53 @@
         function startMic() {
             if (!SR || listening || allRecited) return;
             listening = true;
+            restartFailures = 0;
             micAlert.classList.add('hidden');
 
-            recognition = new SR();
-            recognition.lang = 'ar-SA';
-            recognition.continuous = true;
-            recognition.interimResults = true;
-            recognition.maxAlternatives = 1;
+            bootRecognition();
+        }
 
-            recognition.onstart = () => {
+        // كروم يقطع الجلسة بعد صمت ويعيد تشغيلها؛ نبدأ كل محاولة بمحرّك جديد
+        // حتى لا تبقى الواجهة تقول «أنا أسمعك» بينما الالتقاط واقف.
+        function bootRecognition() {
+            if (!listening || allRecited) return;
+
+            lastHeardAt = Date.now();
+            clearTimeout(restartTimer);
+            restartTimer = null;
+
+            if (recognition) {
+                try {
+                    recognition.onend = null;
+                    recognition.abort();
+                } catch (error) {
+                    // تجاهل
+                }
+            }
+
+            const engine = new SR();
+            recognition = engine;
+            engine.lang = 'ar-SA';
+            engine.continuous = true;
+            engine.interimResults = true;
+            engine.maxAlternatives = 1;
+
+            engine.onstart = () => {
+                if (recognition !== engine) return;
+
+                lastHeardAt = Date.now();
+                restartFailures = 0;
+
                 micState.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح 🎤';
                 micBtn.classList.remove('bg-rosookh-primary');
                 micBtn.classList.add('bg-rosookh-primary');
             };
 
-            recognition.onresult = (event) => {
+            engine.onresult = (event) => {
+                if (recognition !== engine) return;
+
+                lastHeardAt = Date.now();
+
                 let interim = '';
 
                 for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -703,7 +738,8 @@
                 }
             };
 
-            recognition.onerror = (event) => {
+            engine.onerror = (event) => {
+                if (recognition !== engine) return;
                 if (event.error === 'no-speech' || event.error === 'aborted') return;
 
                 if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
@@ -715,25 +751,52 @@
                 }
             };
 
-            recognition.onend = () => {
-                if (listening && !allRecited) {
-                    try {
-                        recognition.start();
-                    } catch (error) {
-                        listening = false;
-                    }
-                }
+            engine.onend = () => {
+                if (recognition !== engine) return;
+
+                recognition = null;
+
+                if (!listening || allRecited) return;
+
+                scheduleRecognitionRestart();
             };
 
             try {
-                recognition.start();
+                engine.start();
             } catch (error) {
-                listening = false;
+                scheduleRecognitionRestart();
             }
         }
 
+        function scheduleRecognitionRestart() {
+            if (!listening || allRecited) return;
+
+            restartFailures++;
+
+            if (restartFailures > 8) {
+                stopMic();
+                micState.textContent = 'انقطع الاتصال بالميكروفون — اضغط المايك للبدء من جديد.';
+
+                return;
+            }
+
+            clearTimeout(restartTimer);
+            restartTimer = setTimeout(bootRecognition, Math.min(1500, 250 * restartFailures));
+        }
+
+        // حماية: أحياناً تبقى جلسة الاستماع مفتوحة بدون أي نتيجة — نعيد تشغيلها بدل أن تعلّق.
+        setInterval(() => {
+            if (!listening || allRecited || !recognition) return;
+
+            if (Date.now() - lastHeardAt > 12000) {
+                bootRecognition();
+            }
+        }, 4000);
+
         function stopMic() {
             listening = false;
+            clearTimeout(restartTimer);
+            restartTimer = null;
 
             if (recognition) {
                 try {

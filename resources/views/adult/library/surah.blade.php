@@ -887,6 +887,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let doneAyahs = new Set();
     let interimConsumed = new Map();
     let lastMistakeWord = { word: '', at: 0 };
+    let restartTimer = null;
+    let restartFailures = 0;
+    let lastHeardAt = Date.now();
 
     if (!SR) {
         const box = document.getElementById('tasmee-support');
@@ -1409,25 +1412,56 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (listening) return;
         listening = true;
-        interimConsumed = new Map();
+        restartFailures = 0;
         lastMistakeWord = { word: '', at: 0 };
 
-        recognition = new SR();
-        recognition.lang = 'ar-SA';
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
+        bootRecognition();
+    }
 
-        recognition.onstart = () => {
+    // كروم يقطع الجلسة بعد صمت ويعيد ترقيم النتائج من الصفر؛ نبدأ كل محاولة
+    // بمحرّك جديد وعدّاد صفري حتى لا يتوقف الالتقاط بصمت والواجهة تقول «أنا أسمعك».
+    function bootRecognition() {
+        if (!listening || finished) return;
+
+        interimConsumed = new Map();
+        lastHeardAt = Date.now();
+        clearTimeout(restartTimer);
+        restartTimer = null;
+
+        if (recognition) {
+            try {
+                recognition.onend = null;
+                recognition.abort();
+            } catch (error) {
+                // تجاهل
+            }
+        }
+
+        const engine = new SR();
+        recognition = engine;
+        engine.lang = 'ar-SA';
+        engine.continuous = true;
+        engine.interimResults = true;
+        engine.maxAlternatives = 1;
+
+        engine.onstart = () => {
+            if (recognition !== engine) return;
+
             // كل جلسة استماع ترقّم نتائجها من جديد — نبدأ العد من الصفر حتى لا تُتجاهل أول الكلمات
             interimConsumed = new Map();
+            lastHeardAt = Date.now();
+            restartFailures = 0;
 
             micBtn.textContent = 'إيقاف الاستماع';
             micBtn.classList.add('bg-rosookh-blush');
             heardEl.textContent = 'أنا أسمعك… اتلُ الآية';
         };
 
-        recognition.onresult = (event) => {
+        engine.onresult = (event) => {
+            if (recognition !== engine) return;
+
+            lastHeardAt = Date.now();
+
             let interim = '';
 
             for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1466,25 +1500,52 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        recognition.onend = () => {
-            if (listening && !finished) {
-                try {
-                    recognition.start();
-                } catch (error) {
-                    listening = false;
-                }
-            }
+        engine.onend = () => {
+            if (recognition !== engine) return;
+
+            recognition = null;
+
+            if (!listening || finished) return;
+
+            scheduleRecognitionRestart();
         };
 
         try {
-            recognition.start();
+            engine.start();
         } catch (error) {
-            listening = false;
+            scheduleRecognitionRestart();
         }
     }
 
+    function scheduleRecognitionRestart() {
+        if (!listening || finished) return;
+
+        restartFailures++;
+
+        if (restartFailures > 8) {
+            stopListening();
+            showAlert('انقطع الاتصال بالميكروفون — اضغط «ابدأ التسميع» من جديد.');
+
+            return;
+        }
+
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(bootRecognition, Math.min(1500, 250 * restartFailures));
+    }
+
+    // حماية: أحياناً تبقى جلسة الاستماع مفتوحة بدون أي نتيجة — نعيد تشغيلها بدل أن تعلّق.
+    setInterval(() => {
+        if (!listening || finished || !recognition) return;
+
+        if (Date.now() - lastHeardAt > 12000) {
+            bootRecognition();
+        }
+    }, 4000);
+
     function stopListening() {
         listening = false;
+        clearTimeout(restartTimer);
+        restartTimer = null;
 
         if (recognition) {
             try {
@@ -1708,6 +1769,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let alertTimer = null;
     let activeNumber = null;
     let interimConsumed = new Map();
+    let restartTimer = null;
+    let restartFailures = 0;
+    let lastHeardAt = Date.now();
     const doneSet = new Set();
 
     function normalizeArabic(input) {
@@ -1966,23 +2030,57 @@ document.addEventListener('DOMContentLoaded', () => {
         window.rosookhStopAudio?.();
         listening = true;
         attemptForWord = 0;
-        interimConsumed = new Map();
+        restartFailures = 0;
 
         focusAyah(words[pointer].number);
 
-        recognition = new SR();
-        recognition.lang = 'ar-SA';
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
+        bootRecognition();
+    }
 
-        recognition.onstart = () => {
+    // كروم يقطع الجلسة بعد صمت ويعيد ترقيم النتائج؛ كل محاولة تبدأ بمحرّك جديد
+    // وعدّاد صفري حتى لا يتوقف الالتقاط بصمت والواجهة تقول «أنا أسمعك».
+    function bootRecognition() {
+        if (!listening) return;
+
+        interimConsumed = new Map();
+        lastHeardAt = Date.now();
+        clearTimeout(restartTimer);
+        restartTimer = null;
+
+        if (recognition) {
+            try {
+                recognition.onend = null;
+                recognition.abort();
+            } catch (error) {
+                // تجاهل
+            }
+        }
+
+        const engine = new SR();
+        recognition = engine;
+        engine.lang = 'ar-SA';
+        engine.continuous = true;
+        engine.interimResults = true;
+        engine.maxAlternatives = 1;
+
+        engine.onstart = () => {
+            if (recognition !== engine) return;
+
+            // كل جلسة استماع ترقّم نتائجها من جديد — نصفّر العدّ حتى لا تُتجاهل أول الكلمات
+            interimConsumed = new Map();
+            lastHeardAt = Date.now();
+            restartFailures = 0;
+
             micLabel.textContent = 'إيقاف الميكروفون';
             micBtn.classList.add('bg-rosookh-blush');
             heardEl.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح';
         };
 
-        recognition.onresult = (event) => {
+        engine.onresult = (event) => {
+            if (recognition !== engine) return;
+
+            lastHeardAt = Date.now();
+
             let interim = '';
 
             for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -2009,7 +2107,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        recognition.onerror = (event) => {
+        engine.onerror = (event) => {
+            if (recognition !== engine) return;
             if (event.error === 'no-speech' || event.error === 'aborted') return;
 
             if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
@@ -2021,27 +2120,54 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        recognition.onend = () => {
-            if (listening) {
-                try {
-                    recognition.start();
-                } catch (error) {
-                    listening = false;
-                }
-            }
+        engine.onend = () => {
+            if (recognition !== engine) return;
+
+            recognition = null;
+
+            if (!listening) return;
+
+            scheduleRecognitionRestart();
         };
 
         try {
-            recognition.start();
+            engine.start();
             armHint();
         } catch (error) {
-            listening = false;
+            scheduleRecognitionRestart();
         }
     }
+
+    function scheduleRecognitionRestart() {
+        if (!listening) return;
+
+        restartFailures++;
+
+        if (restartFailures > 8) {
+            stopListening();
+            showAlert('انقطع الاتصال بالميكروفون — اضغط زر الميكروفون من جديد.');
+
+            return;
+        }
+
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(bootRecognition, Math.min(1500, 250 * restartFailures));
+    }
+
+    // حماية: أحياناً تبقى جلسة الاستماع مفتوحة بدون أي نتيجة — نعيد تشغيلها بدل أن تعلّق.
+    setInterval(() => {
+        if (!listening || !recognition) return;
+
+        if (Date.now() - lastHeardAt > 12000) {
+            bootRecognition();
+        }
+    }, 4000);
 
     function stopListening() {
         listening = false;
         clearTimeout(hintTimer);
+        clearTimeout(restartTimer);
+        restartTimer = null;
 
         // عند التوقف تظهر بقية الآيات كاملة حتى لا يبقى النص مضبباً على القارئ
         words.forEach(word => word.span.classList.remove('is-tasmee-hidden'));
