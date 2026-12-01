@@ -201,8 +201,6 @@ class SmokeTest extends TestCase
             route('admin.users.create'),
             route('admin.users.edit', $this->adult),
             route('admin.surahs.index'),
-            route('admin.surahs.create'),
-            route('admin.surahs.edit', $this->surah),
             route('admin.surahs.ayahs', $this->surah),
             route('admin.recitations.index'),
             route('admin.recitations.create'),

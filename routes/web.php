@@ -563,8 +563,9 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::post('security/2fa/email/disable', [SecurityController::class, 'disableEmail'])->name('security.email.disable');
     Route::post('security/recovery-codes', [SecurityController::class, 'regenerateRecoveryCodes'])->name('security.recovery');
     Route::resource('users', UserController::class)->except('show');
+    // السور والآيات نص قرآني ثابت: للعرض فقط، بلا إضافة أو تعديل أو حذف
+    Route::get('surahs', [SurahController::class, 'index'])->name('surahs.index');
     Route::get('surahs/{surah}/ayahs', [SurahController::class, 'ayahs'])->name('surahs.ayahs');
-    Route::resource('surahs', SurahController::class)->except('show');
     Route::resource('recitations', RecitationController::class)->except('show');
     Route::get('settings', fn () => view('admin.settings.index'))->name('settings.index');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
