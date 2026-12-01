@@ -344,6 +344,7 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
             'totalMemorized' => $items->where('status', 'done')->sum('ayahs_count'),
             'totalTime' => intdiv($seconds, 3600).' ساعة '.intdiv($seconds % 3600, 60).' دقيقة',
             'currentStreak' => $user->adultProfile?->current_streak ?? 0,
+            'lastSessionAt' => $user->adultProfile?->last_session_at,
             'completedSurahs' => $planProgress->where('percent', 100)->count(),
             'planProgress' => $planProgress,
             'recentSessions' => $user->sessions()->latest('started_at')->limit(10)->get(),

@@ -51,6 +51,17 @@
                     <div>
                         <p class="text-rosookh-textMuted text-sm">السلسلة الحالية</p>
                         <p class="text-2xl font-bold text-rosookh-text" id="current-streak">{{ $currentStreak }} يوم</p>
+                        <p class="text-xs text-rosookh-textMuted mt-1" id="last-session">
+                            @if ($lastSessionAt?->isToday())
+                                آخر تسميع: اليوم
+                            @elseif ($lastSessionAt?->isYesterday())
+                                آخر تسميع: أمس
+                            @elseif ($lastSessionAt)
+                                آخر تسميع: {{ $lastSessionAt->format('Y/m/d') }}
+                            @else
+                                لا تسميع مسجّل بعد
+                            @endif
+                        </p>
                     </div>
                 </div>
             </div>
