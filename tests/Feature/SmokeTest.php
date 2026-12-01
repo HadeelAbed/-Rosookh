@@ -155,6 +155,17 @@ class SmokeTest extends TestCase
     }
 
     /** @test */
+    public function the_recite_page_offers_the_on_device_engine(): void
+    {
+        $this->actingAs($this->adult)
+            ->get(route('adult.recite.show', ['session' => 's1']))
+            ->assertOk()
+            ->assertSee('tilawa-pilot', false)
+            ->assertSee('data-tilawa-start', false)
+            ->assertSee('Tilawa — CC BY 4.0', false);
+    }
+
+    /** @test */
     public function every_parent_page_opens(): void
     {
         $pages = [

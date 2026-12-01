@@ -1,0 +1,240 @@
+// تسميع دقيق على الجهاز (Tilawa) — Pilot
+// يشتغل على صفحة التسميع فقط: يتابع القارئ آية بكلمة، ويعلّم الكلمات الناقصة أو المختلفة.
+// المحرك يُحمَّل عند الضغط فقط حتى لا يثقل الصفحة.
+
+const root = document.getElementById('tilawa-pilot');
+
+if (root) {
+    const startBtn = root.querySelector('[data-tilawa-start]');
+    const stopBtn = root.querySelector('[data-tilawa-stop]');
+    const statusEl = root.querySelector('[data-tilawa-status]');
+    const progressWrap = root.querySelector('[data-tilawa-progress]');
+    const barEl = root.querySelector('[data-tilawa-bar]');
+
+    const slides = Array.from(document.querySelectorAll('.recite-ayah'));
+    const ayahNumbers = slides.map((slide) => Number(slide.dataset.ayahNumber));
+
+    const MISTAKE_LABELS = {
+        wrong_word: 'كلمة مختلفة',
+        omitted_word: 'كلمة ناقصة',
+        added_word: 'كلمة زايدة',
+        skipped_passage: 'مقطع متخطّى',
+    };
+
+    const state = {
+        sdk: null,
+        tilawa: null,
+        session: null,
+        mic: null,
+        running: false,
+        currentSlide: -1,
+        mistakes: {},
+    };
+
+    function say(text) {
+        statusEl.textContent = text;
+    }
+
+    function wordsOf(index) {
+        return Array.from(slides[index]?.querySelectorAll('.recite-word') || []);
+    }
+
+    function revealSlide(index) {
+        const slide = slides[index];
+        if (!slide) return;
+
+        const box = slide.querySelector('[data-revealed]');
+        if (box) {
+            box.dataset.revealed = 'true';
+            box.classList.remove('bg-rosookh-secondary/30', 'hover:bg-rosookh-secondary/50');
+        }
+        box?.querySelector('.hidden-text-overlay')?.classList.add('hidden');
+        slide.querySelector('.actual-text')?.classList.remove('hidden');
+    }
+
+    function showSlide(index) {
+        if (index === state.currentSlide) return;
+
+        slides.forEach((slide, i) => slide.classList.toggle('hidden', i !== index));
+        state.currentSlide = index;
+        revealSlide(index);
+        slides[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        const bar = document.getElementById('progress-bar');
+        const text = document.getElementById('progress-text');
+        if (bar) bar.style.width = (((index + 1) / slides.length) * 100) + '%';
+        if (text) text.textContent = `${index + 1} من ${slides.length}`;
+    }
+
+    function markWordsUpTo(index, wordNumber) {
+        const list = wordsOf(index);
+        const upto = Math.min(Number(wordNumber) || 0, list.length);
+
+        for (let i = 0; i < upto; i++) {
+            const span = list[i];
+            if (span.classList.contains('is-bad')) continue;
+            span.classList.remove('is-hidden');
+            span.classList.add('is-ok');
+        }
+    }
+
+    function markMistake(index, wordNumber) {
+        const list = wordsOf(index);
+        const span = list[Math.max(0, (Number(wordNumber) || 1) - 1)];
+        if (!span) return;
+
+        span.classList.remove('is-hidden', 'is-ok');
+        span.classList.add('is-bad');
+
+        window.setTimeout(() => {
+            span.classList.remove('is-bad');
+            span.classList.add('is-ok');
+        }, 1800);
+    }
+
+    function rateSlide(index) {
+        const mistakes = state.mistakes[index] || 0;
+        const rating = mistakes === 0 ? 'perfect' : mistakes <= 2 ? 'good' : 'needs_work';
+
+        slides[index]?.querySelector(`.recite-rating-btn[data-rating="${rating}"]`)?.click();
+    }
+
+    function handlePosition(expected) {
+        if (!expected) return;
+
+        const index = ayahNumbers.indexOf(Number(expected.ayah));
+        if (index === -1) return;
+
+        // ما خلّصه القارئ من آيات يتقيّم تلقائياً حسب عدد التنبيهات
+        if (state.currentSlide !== -1 && index > state.currentSlide) {
+            for (let i = state.currentSlide; i < index; i++) rateSlide(i);
+        }
+
+        showSlide(index);
+        markWordsUpTo(index, expected.word);
+    }
+
+    function handleChecker(event) {
+        const ayah = Number(event.location?.ayah);
+        const index = ayahNumbers.indexOf(ayah);
+        if (index === -1) return;
+
+        state.mistakes[index] = (state.mistakes[index] || 0) + 1;
+        markMistake(index, event.location?.word);
+
+        const label = MISTAKE_LABELS[event.errorClass] || 'كلمة تحتاج مراجعة';
+        say(`تنبيه: ${label} في الآية ${ayah} — كمّل ولا توقف.`);
+    }
+
+    function handleEvent(event) {
+        if (event.type === 'position') {
+            handlePosition(event.expected || event.observed?.[0]?.word);
+        } else if (event.type === 'checker' && event.state === 'confirmed') {
+            handleChecker(event);
+        }
+    }
+
+    function lockLegacyMic(locked) {
+        document.querySelectorAll('.recite-mic-btn').forEach((btn) => {
+            btn.disabled = locked;
+            btn.classList.toggle('opacity-40', locked);
+        });
+    }
+
+    async function start() {
+        if (state.running) return;
+
+        startBtn.disabled = true;
+        progressWrap.classList.remove('hidden');
+        say('نجهّز محرك التسميع على الجهاز…');
+
+        try {
+            if (!state.sdk) state.sdk = await import('@tilawa/core/web');
+
+            state.tilawa = await state.sdk.createTilawa({
+                tier: root.dataset.tier || 'auto',
+                assetBase: root.dataset.assetBase || undefined,
+                onProgress: (progress) => {
+                    const pct = Math.round((progress.fraction || 0) * 100);
+                    barEl.style.width = pct + '%';
+                    say(`نحمّل المحرك مرة واحدة… ${pct}%`);
+                },
+            });
+        } catch (error) {
+            progressWrap.classList.add('hidden');
+            startBtn.disabled = false;
+            say('تعذّر تشغيل المحرك على هذا المتصفح — التسميع العادي شغّال. (' + (error?.stage || error?.message || error) + ')');
+
+            return;
+        }
+
+        progressWrap.classList.add('hidden');
+        say('بدأ الاستماع… اتلُ الآيات بصوت واضح.');
+
+        const session = state.tilawa.startMemorization(
+            {
+                surah: Number(root.dataset.surah),
+                fromAyah: Number(root.dataset.from),
+                toAyah: Number(root.dataset.to),
+            },
+            { confirm: { after: 'next-word' } },
+        );
+
+        state.session = session;
+        session.subscribe(handleEvent);
+
+        try {
+            state.mic = await state.tilawa.listen(session);
+        } catch (error) {
+            say('لم نستطع فتح الميكروفون: ' + (error?.reason || error?.message || error));
+            stop();
+
+            return;
+        }
+
+        state.running = true;
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+        lockLegacyMic(true);
+    }
+
+    async function stop() {
+        state.running = false;
+
+        if (state.currentSlide !== -1) rateSlide(state.currentSlide);
+
+        try {
+            await state.mic?.stop();
+        } catch (error) {
+            // تجاهل
+        }
+        state.mic = null;
+
+        try {
+            state.session?.dispose?.();
+        } catch (error) {
+            // تجاهل
+        }
+        state.session = null;
+
+        try {
+            state.tilawa?.dispose?.();
+        } catch (error) {
+            // تجاهل
+        }
+        state.tilawa = null;
+
+        lockLegacyMic(false);
+        startBtn.classList.remove('hidden');
+        startBtn.disabled = false;
+        stopBtn.classList.add('hidden');
+        say('توقف التسميع الدقيق — تقدر تشغّله من جديد أو تستخدم المايك العادي.');
+    }
+
+    startBtn.addEventListener('click', start);
+    stopBtn.addEventListener('click', stop);
+
+    window.addEventListener('pagehide', () => {
+        if (state.running) stop();
+    });
+}

@@ -43,6 +43,42 @@
                     <div id="progress-bar" class="h-full bg-rosookh-primary rounded-full transition-all duration-300" style="width: {{ 100 / $ayahs->count() }}%"></div>
                 </div>
             </div>
+
+            <!-- تسميع دقيق على الجهاز (Tilawa) — تجريبي -->
+            <div id="tilawa-pilot"
+                 class="mt-5 rounded-2xl border border-rosookh-primary/25 bg-rosookh-bgDeep/50 p-4"
+                 data-surah="{{ $surah->number }}"
+                 data-from="{{ $ayahs->first()->number_in_surah }}"
+                 data-to="{{ $ayahs->last()->number_in_surah }}"
+                 data-tier="{{ config('services.tilawa.tier') }}"
+                 data-asset-base="{{ config('services.tilawa.asset_base') }}">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-rosookh-primary">
+                            تسميع دقيق على الجهاز
+                            <span class="ms-1 rounded-full bg-rosookh-secondary px-2 py-0.5 text-[0.65rem] font-bold text-rosookh-primary">تجريبي</span>
+                        </p>
+                        <p class="mt-1 text-xs leading-6 text-rosookh-textMuted">
+                            يتابعك كلمة بكلمة ويعلّم الكلمة الناقصة أو المختلفة. أول مرة ينزّل المحرك (25–68MB) وبعدها يشتغل أوفلاين، وصوتك ما يطلع من جهازك.
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <button type="button" data-tilawa-start class="btn-secondary text-sm">فعّل التسميع الدقيق</button>
+                        <button type="button" data-tilawa-stop class="btn-outline hidden text-sm">إيقاف</button>
+                    </div>
+                </div>
+
+                <div data-tilawa-progress class="mt-3 hidden">
+                    <div class="h-2 overflow-hidden rounded-full bg-rosookh-border">
+                        <div data-tilawa-bar class="h-full w-0 rounded-full bg-rosookh-primary transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <p data-tilawa-status class="mt-2 text-xs text-rosookh-textMuted"></p>
+                <p class="mt-1 text-[0.65rem] text-rosookh-textMuted">
+                    لا يقيّم التجويد أو المخارج. محرك التسميع: Tilawa — CC BY 4.0 · tilawa.dev
+                </p>
+            </div>
         </div>
 
         <!-- Ayah Cards -->
@@ -192,6 +228,7 @@
     </div>
 
 @push('scripts')
+@vite('resources/js/tilawa-pilot.js')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const slides = document.querySelectorAll('.recite-ayah');

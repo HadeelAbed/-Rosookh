@@ -1,6 +1,19 @@
 {
+  "node_modules/@tilawa/core/dist/web.js": {
+    "file": "assets/web-BnC4S1DI.js",
+    "name": "web",
+    "src": "node_modules/@tilawa/core/dist/web.js",
+    "isDynamicEntry": true,
+    "assets": [
+      "assets/ort-wasm-simd-threaded.jsep-MDYUKy93.wasm"
+    ]
+  },
+  "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm": {
+    "file": "assets/ort-wasm-simd-threaded.jsep-MDYUKy93.wasm",
+    "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-DFQI7Cza.css",
+    "file": "assets/app-Cu7YesmV.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
@@ -9,5 +22,14 @@
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
+  },
+  "resources/js/tilawa-pilot.js": {
+    "file": "assets/tilawa-pilot-B6QcdY7w.js",
+    "name": "tilawa-pilot",
+    "src": "resources/js/tilawa-pilot.js",
+    "isEntry": true,
+    "dynamicImports": [
+      "node_modules/@tilawa/core/dist/web.js"
+    ]
   }
 }
