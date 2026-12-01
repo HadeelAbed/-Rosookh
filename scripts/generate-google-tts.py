@@ -33,10 +33,10 @@ MANIFEST = ROOT / "storage" / "app" / "generated-narration.json"
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
-DEFAULT_VOICE = "Puck"
-# تعليمات النبرة كانت تُقرأ بصوت عالٍ قبل الحكاية، لذلك لا نرسلها داخل النص:
-# النبرة تأتي من اختيار الصوت نفسه (Puck راوٍ، Aoede معلّمة).
-DEFAULT_STYLE = ""
+# صوت جدّ: ثقيل هادئ، مناسب لحكايات الأطفال (Algieba = Smooth/heavy, مسن)
+DEFAULT_VOICE = "Algieba"
+# نبرة جدّ: دافئ، عاطفي، غير جامد (تُرسل عبر speechMetadata.style حتى لا تُقرأ)
+DEFAULT_STYLE = "an elderly grandfather telling a bedtime story to children, warm and tender, with gentle emotion, slow and soothing, deep calm voice"
 
 # أصوات Gemini TTS الجاهزة (تستخدم في speechConfig.prebuiltVoiceConfig.voiceName)
 PREBUILT_VOICES = [
@@ -83,10 +83,13 @@ def read_key() -> str:
 
 
 def synthesize(key: str, model: str, voice: str, style: str, text: str) -> bytes:
-    body = f"{style}\n\n{text}" if style.strip() else text
+    # النص يبقى verbatim؛ النبرة تُرسل عبر speechMetadata.style (لا تُقرأ بصوت عالٍ)
+    part = {"text": text}
+    if style.strip():
+        part["speechMetadata"] = {"style": style}
 
     payload = {
-        "contents": [{"role": "user", "parts": [{"text": body}]}],
+        "contents": [{"role": "user", "parts": [part]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {
@@ -175,7 +178,8 @@ def main() -> int:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--style", default=DEFAULT_STYLE, help="تعليمات نبرة تُضاف قبل النص (اتركها فارغة: تُقرأ بصوت عالٍ)")
     parser.add_argument("--surah", type=int, default=None, help="رقم سورة محدّدة فقط")
-    parser.add_argument("--force", action="store_true", help="إعادة توليد الموجود")
+    parser.add_argument("--force", action="store_true", help="إعادة توليد الملفات المولّدة آلياً")
+    parser.add_argument("--force-human", action="store_true", help="إعادة توليد تسجيلات ولي الأمر too (خطر)")
     parser.add_argument("--list-voices", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="عرض المشاهد دون توليد")
     parser.add_argument(
@@ -225,11 +229,25 @@ def main() -> int:
         return 0
 
     key = read_key()
+    try:
+        generated = set(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    except Exception:  # noqa: BLE001
+        generated = set()
+
     made = skipped = failed = 0
 
     for number, index, text in jobs:
+        scene_key = f"{number}-{index}"
         target = OUTPUT_DIR / f"{number}-{index}.wav"
-        if target.exists() and target.stat().st_size > 8000 and not args.force:
+
+        # حماية تسجيلات ولي الأمر: لا تُكتب فوقها ما لم يُطلب صراحة
+        is_human = target.exists() and scene_key not in generated
+        if is_human and not args.force_human:
+            print(f"[skip-human] {target.name} (تسجيل بشري — غير ملموس)", flush=True)
+            skipped += 1
+            continue
+
+        if target.exists() and target.stat().st_size > 8000 and not args.force and not args.force_human:
             skipped += 1
             continue
 

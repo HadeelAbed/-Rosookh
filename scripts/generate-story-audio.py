@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_FILE = ROOT / "database" / "data" / "surah-stories.json"
 OUTPUT_DIR = ROOT / "public" / "audio" / "stories"
 
-DEFAULT_VOICE = "ar-SA-ZariyahNeural"
+DEFAULT_VOICE = "ar-SA-HamedNeural"
 DEFAULT_RATE = "+0%"
 
 
