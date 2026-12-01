@@ -256,7 +256,7 @@
         .tasmee-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
         .tasmee-modes { display: inline-flex; gap: .25rem; padding: .25rem; border-radius: .75rem; background: rgba(255, 255, 255, .06); }
         .tasmee-mode-btn { padding: .5rem 1rem; border-radius: .6rem; font-size: .875rem; color: var(--color-rosookh-textMuted, #8FA79B); transition: background-color .2s ease, color .2s ease; }
-        .tasmee-mode-btn.is-active { background-color: var(--color-rosookh-primary, #C9B27A); color: var(--color-rosookh-ink, #0B2A22); }
+        .tasmee-mode-btn.is-active { background-color: var(--color-rosookh-primary, #C9B27A); color: #FFFFFF; }
         .tasmee-goto { display: flex; align-items: center; gap: .5rem; font-size: .875rem; color: var(--color-rosookh-textMuted, #8FA79B); }
         .mushaf-frame { background: linear-gradient(180deg, rgba(201, 178, 122, .10), rgba(201, 178, 122, .02)); border: 1px solid rgba(201, 178, 122, .3); border-radius: 1rem; padding: 1.25rem; }
         .mushaf-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-bottom: .75rem; margin-bottom: 1rem; border-bottom: 1px solid rgba(201, 178, 122, .25); font-size: .8rem; color: var(--color-rosookh-textMuted, #8FA79B); }
