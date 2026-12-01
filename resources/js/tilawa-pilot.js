@@ -35,6 +35,28 @@ if (root) {
         statusEl.textContent = text;
     }
 
+    // فحص بديهي قبل تنزيل 68MB: نوضّح للمستخدم ليش ما رح يشتغل بدل رسالة مبهمة.
+    function environmentIssue() {
+        if (!window.isSecureContext) {
+            return 'لازم تفتح الصفحة عبر https أو localhost حتى يسمح المتصفح بالميكروفون.';
+        }
+
+        if (typeof BigInt64Array === 'undefined') {
+            return 'المتصفح قديم ولا يدعم تشغيل المحرك — استخدم Chrome أو Edge حديث.';
+        }
+
+        try {
+            const simd = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
+            if (!WebAssembly.validate(simd)) {
+                return 'المتصفح ما يدعم WebAssembly SIMD المطلوب للمحرك — استخدم Chrome أو Edge حديث.';
+            }
+        } catch (error) {
+            return 'المتصفح ما يدعم WebAssembly المطلوب للمحرك.';
+        }
+
+        return null;
+    }
+
     function wordsOf(index) {
         return Array.from(slides[index]?.querySelectorAll('.recite-word') || []);
     }
@@ -144,26 +166,54 @@ if (root) {
     async function start() {
         if (state.running) return;
 
+        const issue = environmentIssue();
+        if (issue) {
+            say(issue);
+
+            return;
+        }
+
         startBtn.disabled = true;
         progressWrap.classList.remove('hidden');
+        barEl.style.width = '0%';
         say('نجهّز محرك التسميع على الجهاز…');
 
-        try {
-            if (!state.sdk) state.sdk = await import('@tilawa/core/web');
+        let loadError = null;
 
-            state.tilawa = await state.sdk.createTilawa({
-                tier: root.dataset.tier || 'auto',
-                assetBase: root.dataset.assetBase || undefined,
-                onProgress: (progress) => {
-                    const pct = Math.round((progress.fraction || 0) * 100);
-                    barEl.style.width = pct + '%';
-                    say(`نحمّل المحرك مرة واحدة… ${pct}%`);
-                },
-            });
-        } catch (error) {
+        // محاولتان: تنزيل 68MB يتعثّر مع أي تقطيع بالشبكة، فإعادة المحاولة مرة تلقائياً توفّر على المستخدم.
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            try {
+                if (!state.sdk) state.sdk = await import('@tilawa/core/web');
+
+                state.tilawa = await state.sdk.createTilawa({
+                    tier: root.dataset.tier || 'auto',
+                    assetBase: root.dataset.assetBase || undefined,
+                    onProgress: (progress) => {
+                        const pct = Math.round((progress.fraction || 0) * 100);
+                        barEl.style.width = pct + '%';
+                        say(`نحمّل المحرك مرة واحدة… ${pct}%`);
+                    },
+                });
+
+                loadError = null;
+                break;
+            } catch (error) {
+                loadError = error;
+                console.error('[tilawa-pilot] load failed (attempt ' + attempt + ')', error);
+
+                if (attempt === 1) {
+                    await new Promise((resolve) => window.setTimeout(resolve, 1200));
+                }
+            }
+        }
+
+        if (loadError) {
             progressWrap.classList.add('hidden');
             startBtn.disabled = false;
-            say('تعذّر تشغيل المحرك على هذا المتصفح — التسميع العادي شغّال. (' + (error?.stage || error?.message || error) + ')');
+            window.__tilawaPilotError = loadError;
+
+            const stage = loadError?.stage === 'reference' ? 'ملف مرجع القرآن' : 'ملف المحرك (25–68MB)';
+            say(`ما قدرنا ننزّل ${stage}. تأكد من الإنترنت وأعد المحاولة، أو استخدم التسميع العادي — شغّال. (${loadError?.stage || loadError?.message || loadError})`);
 
             return;
         }
@@ -186,6 +236,8 @@ if (root) {
         try {
             state.mic = await state.tilawa.listen(session);
         } catch (error) {
+            window.__tilawaPilotError = error;
+            console.error('[tilawa-pilot] microphone failed', error);
             say('لم نستطع فتح الميكروفون: ' + (error?.reason || error?.message || error));
             stop();
 
