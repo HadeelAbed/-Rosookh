@@ -19,8 +19,7 @@
             {{-- صورة لكل مشهد، تتغيّر مع تقدّم الحكاية --}}
             @if ($hasSceneImages)
                 <div class="relative overflow-hidden">
-                    {{-- مساحة ثابتة بنسبة الصورة، وفوقها المشاهد متراكبة بتلاشي = إحساس الفيديو --}}
-                    <div class="aspect-[1392/752] w-full"></div>
+                    {{-- صورة واحدة لكل مشهد: تتبدّل مع المشهد، وتتحرك بحركة بطيئة خفيفة --}}
                     @foreach ($scenes as $index => $scene)
                         @php $sceneImage = $scene['image'] ?? $image; @endphp
                         @if ($sceneImage)
@@ -28,7 +27,7 @@
                                  src="{{ $sceneImage }}"
                                  alt="رسم توضيحي للمشهد {{ $index + 1 }} من حكاية سورة {{ $story->surah->name_ar }}"
                                  loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
-                                 class="story-frame absolute inset-0 h-full w-full object-cover transition-opacity duration-700 {{ $index % 2 ? 'story-frame-b' : 'story-frame-a' }} {{ $index === 0 ? 'is-active opacity-100' : 'opacity-0' }}">
+                                 class="story-frame aspect-[1392/752] w-full object-cover {{ $index % 2 ? 'story-frame-b' : 'story-frame-a' }} {{ $index === 0 ? 'is-active' : 'hidden' }}">
                         @endif
                     @endforeach
                     <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/85 via-white/5 to-transparent"></div>
@@ -107,19 +106,19 @@
                             <style>
                                 /* حركة «فيديو»: تقريب وبان بطيء للصورة، وصعود خفيف للنص */
                                 @keyframes story-pan-a {
-                                    from { transform: scale(1.02) translate3d(0, 0, 0); }
-                                    to { transform: scale(1.14) translate3d(-1.5%, -1.5%, 0); }
+                                    from { transform: scale(1); }
+                                    to { transform: scale(1.07); }
                                 }
                                 @keyframes story-pan-b {
-                                    from { transform: scale(1.14) translate3d(1.5%, 1%, 0); }
-                                    to { transform: scale(1.02) translate3d(0, 0, 0); }
+                                    from { transform: scale(1.07); }
+                                    to { transform: scale(1); }
                                 }
                                 @keyframes story-text-in {
                                     from { opacity: 0; transform: translateY(14px); }
                                     to { opacity: 1; transform: translateY(0); }
                                 }
-                                .story-frame.is-active.story-frame-a { animation: story-pan-a 16s ease-out forwards; }
-                                .story-frame.is-active.story-frame-b { animation: story-pan-b 16s ease-out forwards; }
+                                .story-frame.is-active.story-frame-a { animation: story-pan-a 20s ease-out forwards; }
+                                .story-frame.is-active.story-frame-b { animation: story-pan-b 20s ease-out forwards; }
                                 .story-scene.is-active { animation: story-text-in 0.65s ease-out both; }
                                 @media (prefers-reduced-motion: reduce) {
                                     .story-frame.is-active, .story-scene.is-active { animation: none; }
@@ -160,8 +159,7 @@
                                         });
                                         images.forEach((img) => {
                                             const active = Number(img.dataset.sceneIndex) === index;
-                                            img.classList.toggle('opacity-0', !active);
-                                            img.classList.toggle('opacity-100', active);
+                                            img.classList.toggle('hidden', !active);
                                             if (active) {
                                                 replay(img, 'is-active');
                                             } else {
