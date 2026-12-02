@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""توليد صور مشاهد حكايات السور عبر Gemini Image.
+
+لكل مشهد صورة تطابق حدثه، بشخصيتين ثابتتين (سالم وجدّه) وأسلوب رسم موحّد.
+الأسماء الناتجة: public/images/surah-stories/{رقم السورة}-{رقم المشهد}.jpg
+
+الاستخدام:
+    python scripts/generate-story-images.py --only 105-5 105-6
+    python scripts/generate-story-images.py --surah 108
+    python scripts/generate-story-images.py            # كل ما في الخريطة
+"""
+
+import argparse
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT_DIR = ROOT / "public" / "images" / "surah-stories"
+KEY_FILE = ROOT / "storage" / "app" / "google-tts-key.txt"
+
+API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
+DEFAULT_MODEL = "gemini-3.1-flash-image"
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+# أسلوب موحّد + الشخصيتان، يُضاف لكل وصف
+STYLE = (
+    "Flat vector children's-book illustration, soft rounded shapes, gentle gradients, "
+    "clean simple background, no text, no lettering, 16:9."
+)
+SALEM = (
+    "Salem, a 7-year-old Arab boy with short dark hair, big brown eyes, "
+    "a cream thobe and a small teal vest"
+)
+GRANDPA = (
+    "his elderly grandfather with a short white beard, a white ghutra headdress and a brown robe"
+)
+
+PROMPTS = {
+    # سورة العصر
+    "103-1": f"{SALEM} sits on a simple stone balcony at golden hour; {GRANDPA} gently beckons him to come and look at the sky. Warm orange sunset light, soft hills behind.",
+    "103-2": f"{SALEM} stands beside {GRANDPA} on a stone balcony, both watching the sun sink behind distant hills as the last orange glow fades and the first stars appear. Long soft shadows, calm evening.",
+    "103-3": "Close-up of an elderly grandfather's warm weathered hands holding a small wooden hourglass with glowing golden sand running through it, soft warm light spilling from the glass, blurred cozy balcony at dusk.",
+    "103-4": f"{SALEM} sits cross-legged beside {GRANDPA}; the grandfather points gently at an open old book on a low wooden table, soft golden light rising from its blank pages. Warm lantern-lit evening room.",
+    "103-5": "Four glowing oil lanterns lining a winding stone path through soft green grass at night under a starry sky, one lantern slightly taller and brighter, warm golden light pools on the stones.",
+    "103-6": f"{SALEM} walks to school at sunrise beside a friend, holding a small book under his arm, smiling, palm trees and low houses along a sandy path, hopeful golden morning light.",
+
+    # سورة الفيل
+    "105-1": f"{SALEM} sits beside {GRANDPA} in the shade of a palm tree in a stone courtyard beside the Kaaba, other pilgrims walking in the background, the boy looking up curiously.",
+    "105-2": f"{SALEM} and {GRANDPA} sit close together in courtyard shade; the grandfather leans in with a warm smile and one raised hand as if sharing a secret story, the Kaaba softly blurred behind.",
+    "105-3": "An imposing pale-stone church with tall arches and a single tower in a desert town in ancient Yemen, banners fluttering, low mud-brick houses, dry hills behind, slightly cold and grand.",
+    "105-4": "A great ancient army with tall banners and spears marches across a wide desert valley, led by an enormous grey elephant carrying a wooden howdah, dust rising, dramatic sky, seen from a distance.",
+    "105-5": "A huge gentle grey elephant kneels firmly on desert sand and refuses to move, trunk lowered; soldiers with ropes tug at it in vain, dust around them, a distant town wall behind.",
+    "105-6": "A dignified elderly Arab man with a long white beard and brown cloak stands calmly before the Kaaba at night, one hand raised in a confident gesture, stars above, warm torchlight on the gold band.",
+    "105-7": "A dark dramatic sky full of small swift birds, each carrying a clay pebble in beak or claws, diving over a desert army whose banners fall, dust everywhere, no wounds or blood, awe-inspiring.",
+    "105-8": f"{SALEM} and {GRANDPA} sit together under palm shade, both smiling warmly, the Kaaba and calm courtyard behind them, peaceful golden afternoon light.",
+
+    # سورة الكوثر
+    "108-1": f"{SALEM} sits on a grassy bank beside a small clear stream with {GRANDPA}, both looking at the water, palm trees and soft reeds around, gentle afternoon light.",
+    "108-2": "A wide luminous river flowing through a lush heavenly garden, water whiter than milk and sparkling, glowing blossoms, soft golden light, sense of wonder and peace, no people.",
+    "108-3": f"A quiet sad evening: {GRANDPA} gently rests a hand on the shoulder of {SALEM}, who looks down thoughtfully, dim violet sky, a single fallen white blossom on the ground.",
+    "108-4": "Soft radiant light descending from a calm sky onto a still river and green banks, gentle beams touching the water, serene and hopeful, no figures, no divine depiction.",
+    "108-5": f"{SALEM} and {GRANDPA} stand side by side in prayer on a simple mat, hands raised, warm light around them, calm room with an arched window.",
+    "108-6": f"{SALEM} kindly offers bread to a younger child sitting on a doorstep, {GRANDPA} watching with a proud smile nearby, warm neighborhood alley, soft light.",
+    "108-7": f"{SALEM} sits by the small river at sunset smiling softly, {GRANDPA} beside him, golden reflections on the water, peaceful closing mood.",
+}
+
+
+def read_key() -> str:
+    if KEY_FILE.exists():
+        key = KEY_FILE.read_text(encoding="utf-8").strip()
+        if key:
+            return key
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise SystemExit("لا يوجد مفتاح: ضعيه في storage/app/google-tts-key.txt")
+    return key
+
+
+def generate(key: str, model: str, prompt: str) -> bytes:
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": f"{prompt} {STYLE}"}]}],
+        "generationConfig": {"responseModalities": ["IMAGE"]},
+    }
+    request = urllib.request.Request(
+        f"{API_ROOT}/{model}:generateContent",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=180) as response:
+        data = json.loads(response.read().decode("utf-8"))
+
+    for candidate in data.get("candidates", []):
+        for part in candidate.get("content", {}).get("parts", []):
+            inline = part.get("inlineData") or part.get("inline_data")
+            if inline and inline.get("data"):
+                return base64.b64decode(inline["data"])
+
+    raise RuntimeError("لم يصل أي صورة: " + json.dumps(data)[:200])
+
+
+def generate_with_retry(key: str, model: str, prompt: str, label: str, attempts: int = 4) -> bytes:
+    last: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return generate(key, model, prompt)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:200]
+            last = RuntimeError(f"HTTP {exc.code} {body}")
+            if exc.code == 429 and attempt < attempts:
+                wait = 20 * attempt
+                print(f"[...] {label} ازدحام ({exc.code}) — انتظار {wait}ث", flush=True)
+                time.sleep(wait)
+                continue
+            if exc.code in (400, 403, 404):
+                raise last
+            time.sleep(10 * attempt)
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            time.sleep(10 * attempt)
+    raise last or RuntimeError("فشل غير معروف")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="توليد صور مشاهد الحكايات")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--surah", type=int, default=None)
+    parser.add_argument("--only", nargs="*", default=None, help="مفاتيح محددة مثل 105-5 108-2")
+    parser.add_argument("--force", action="store_true", help="إعادة توليد الموجود")
+    args = parser.parse_args()
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    key = read_key()
+
+    keys = sorted(PROMPTS)
+    if args.surah:
+        keys = [k for k in keys if k.split("-")[0] == str(args.surah)]
+    if args.only:
+        keys = [k for k in keys if k in set(args.only)]
+
+    made = skipped = failed = 0
+    for key_name in keys:
+        target = OUTPUT_DIR / f"{key_name}.jpg"
+        if target.exists() and not args.force:
+            skipped += 1
+            continue
+
+        try:
+            raw = generate_with_retry(key, args.model, PROMPTS[key_name], target.name)
+            target.write_bytes(raw)
+            made += 1
+            print(f"[ok] {target.name} ({len(raw) // 1024} KB)", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            print(f"[x] {target.name}: {exc}", flush=True)
+
+        time.sleep(3)
+
+    print(f"\nالإجمالي: {len(keys)} · جديد: {made} · موجود: {skipped} · فشل: {failed}")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

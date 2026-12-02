@@ -210,8 +210,16 @@ class SurahStory extends Model
 
     private function resolveImage(string $path): string
     {
-        return str_starts_with($path, 'http')
-            ? $path
-            : asset(ltrim($path, '/'));
+        if (str_starts_with($path, 'http')) {
+            return $path;
+        }
+
+        $relative = ltrim($path, '/');
+        $absolute = public_path($relative);
+
+        // بصمة زمنية حتى لا يعرض المتصفح صورة قديمة بعد استبدالها
+        $version = is_file($absolute) ? (@filemtime($absolute) ?: null) : null;
+
+        return asset($relative).($version ? '?v='.$version : '');
     }
 }
