@@ -18,7 +18,9 @@
 
             {{-- صورة لكل مشهد، تتغيّر مع تقدّم الحكاية --}}
             @if ($hasSceneImages)
-                <div class="relative">
+                <div class="relative overflow-hidden">
+                    {{-- مساحة ثابتة بنسبة الصورة، وفوقها المشاهد متراكبة بتلاشي = إحساس الفيديو --}}
+                    <div class="aspect-[1392/752] w-full"></div>
                     @foreach ($scenes as $index => $scene)
                         @php $sceneImage = $scene['image'] ?? $image; @endphp
                         @if ($sceneImage)
@@ -26,7 +28,7 @@
                                  src="{{ $sceneImage }}"
                                  alt="رسم توضيحي للمشهد {{ $index + 1 }} من حكاية سورة {{ $story->surah->name_ar }}"
                                  loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
-                                 class="aspect-[1392/752] w-full object-cover transition-opacity duration-300 {{ $index === 0 ? '' : 'hidden' }}">
+                                 class="story-frame absolute inset-0 h-full w-full object-cover transition-opacity duration-700 {{ $index % 2 ? 'story-frame-b' : 'story-frame-a' }} {{ $index === 0 ? 'is-active opacity-100' : 'opacity-0' }}">
                         @endif
                     @endforeach
                     <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/85 via-white/5 to-transparent"></div>
@@ -61,7 +63,7 @@
                 <div class="rounded-2xl bg-rosookh-secondary/60 px-4 py-6 sm:px-6">
                     @foreach ($scenes as $index => $scene)
                         <p data-story-scene
-                           class="story-scene text-center text-lg leading-9 text-rosookh-text transition-opacity duration-300 {{ $index === 0 ? '' : 'hidden' }}">
+                           class="story-scene text-center text-lg leading-9 text-rosookh-text {{ $index === 0 ? 'is-active' : 'hidden' }}">
                             {{ $scene['text'] }}
                         </p>
                     @endforeach
@@ -102,6 +104,27 @@
 
                     @once
                         @push('scripts')
+                            <style>
+                                /* حركة «فيديو»: تقريب وبان بطيء للصورة، وصعود خفيف للنص */
+                                @keyframes story-pan-a {
+                                    from { transform: scale(1.02) translate3d(0, 0, 0); }
+                                    to { transform: scale(1.14) translate3d(-1.5%, -1.5%, 0); }
+                                }
+                                @keyframes story-pan-b {
+                                    from { transform: scale(1.14) translate3d(1.5%, 1%, 0); }
+                                    to { transform: scale(1.02) translate3d(0, 0, 0); }
+                                }
+                                @keyframes story-text-in {
+                                    from { opacity: 0; transform: translateY(14px); }
+                                    to { opacity: 1; transform: translateY(0); }
+                                }
+                                .story-frame.is-active.story-frame-a { animation: story-pan-a 16s ease-out forwards; }
+                                .story-frame.is-active.story-frame-b { animation: story-pan-b 16s ease-out forwards; }
+                                .story-scene.is-active { animation: story-text-in 0.65s ease-out both; }
+                                @media (prefers-reduced-motion: reduce) {
+                                    .story-frame.is-active, .story-scene.is-active { animation: none; }
+                                }
+                            </style>
                             <script>
                                 document.querySelectorAll('[data-story-player]').forEach((player) => {
                                     const scenes = JSON.parse(player.dataset.scenes || '[]');
@@ -121,13 +144,29 @@
                                     let audio = null;
                                     let playing = false;
 
+                                    function replay(node, className) {
+                                        node.classList.remove(className);
+                                        void node.offsetWidth; // إعادة تشغيل الحركة من البداية
+                                        node.classList.add(className);
+                                    }
+
                                     function render() {
                                         nodes.forEach((node, i) => {
-                                            node.classList.toggle('hidden', i !== index);
-                                            node.classList.toggle('opacity-60', i !== index);
+                                            const active = i === index;
+                                            node.classList.toggle('hidden', !active);
+                                            if (active) {
+                                                replay(node, 'is-active');
+                                            }
                                         });
                                         images.forEach((img) => {
-                                            img.classList.toggle('hidden', Number(img.dataset.sceneIndex) !== index);
+                                            const active = Number(img.dataset.sceneIndex) === index;
+                                            img.classList.toggle('opacity-0', !active);
+                                            img.classList.toggle('opacity-100', active);
+                                            if (active) {
+                                                replay(img, 'is-active');
+                                            } else {
+                                                img.classList.remove('is-active');
+                                            }
                                         });
                                         current.textContent = index + 1;
                                         progress.style.width = (((index + 1) / scenes.length) * 100) + '%';
