@@ -35,6 +35,16 @@ DEFAULT_VOICE = "ar-SA-HamedNeural"
 DEFAULT_RATE = "+0%"
 
 
+def rate_for(direction: str, default: str) -> str:
+    """إيقاع المشهد من إخراجه الصوتي (performance) لأنه بديل بلا نبرة."""
+    text = (direction or "").lower()
+    if "slow" in text or "hushed" in text or "pause" in text:
+        return "-10%"
+    if "excited" in text or "cheerful" in text or "bright" in text:
+        return "+8%"
+    return default
+
+
 def split_scenes(story: str) -> list[str]:
     lines = [re.sub(r"\s+", " ", line).strip() for line in re.split(r"\r?\n", story or "")]
     return [line for line in lines if line]
@@ -51,6 +61,11 @@ async def main() -> int:
     parser.add_argument("--surah", type=int, default=None, help="رقم سورة محدّدة فقط")
     parser.add_argument("--voice", default=DEFAULT_VOICE)
     parser.add_argument("--rate", default=DEFAULT_RATE)
+    parser.add_argument(
+        "--no-performance",
+        action="store_true",
+        help="تجاهل إخراج المشهد الصوتي (performance) واستخدام --rate فقط",
+    )
     args = parser.parse_args()
 
     stories = json.loads(DATA_FILE.read_text(encoding="utf-8"))
@@ -62,6 +77,7 @@ async def main() -> int:
             continue
 
         scenes = split_scenes(data.get("story", ""))
+        performance = {} if args.no_performance else (data.get("performance") or {})
         for index, text in enumerate(scenes, start=1):
             total += 1
             target = OUTPUT_DIR / f"{number}-{index}.mp3"
@@ -72,7 +88,8 @@ async def main() -> int:
 
             for attempt in range(3):
                 try:
-                    await synth(text, target, args.voice, args.rate)
+                    scene_rate = rate_for(performance.get(str(index), ""), args.rate)
+                    await synth(text, target, args.voice, scene_rate)
                     made += 1
                     print(f"[ok] سورة {number} مشهد {index} → {target.name} ({target.stat().st_size // 1024} ك.ب)")
                     break

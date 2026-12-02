@@ -178,6 +178,11 @@ def main() -> int:
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--style", default=DEFAULT_STYLE, help="تعليمات نبرة تُضاف قبل النص (اتركها فارغة: تُقرأ بصوت عالٍ)")
     parser.add_argument("--surah", type=int, default=None, help="رقم سورة محدّدة فقط")
+    parser.add_argument(
+        "--no-performance",
+        action="store_true",
+        help="تجاهل الإخراج الصوتي لكل مشهد (performance في surah-stories.json)",
+    )
     parser.add_argument("--force", action="store_true", help="إعادة توليد الملفات المولّدة آلياً")
     parser.add_argument("--force-human", action="store_true", help="إعادة توليد تسجيلات ولي الأمر too (خطر)")
     parser.add_argument("--list-voices", action="store_true")
@@ -218,12 +223,18 @@ def main() -> int:
     for number, data in stories.items():
         if args.surah and int(number) != args.surah:
             continue
+        # إخراج صوتي لكل مشهد: تعليمات نبرة إضافية من performance (اختلافية)
+        performance = {} if args.no_performance else (data.get("performance") or {})
         for index, text in enumerate(split_scenes(data["story"]), start=1):
-            jobs.append((int(number), index, text))
+            extra = (performance.get(str(index)) or "").strip()
+            scene_style = f"{args.style}, {extra}" if (args.style and extra) else (extra or args.style)
+            jobs.append((int(number), index, text, scene_style))
 
     if args.dry_run:
-        for number, index, text in jobs:
+        for number, index, text, scene_style in jobs:
             print(f"{number}-{index}: {text[:60]}…")
+            if scene_style != args.style:
+                print(f"    نبرة: {scene_style}")
         print(f"\n{len(jobs)} مشهداً")
 
         return 0
@@ -236,7 +247,7 @@ def main() -> int:
 
     made = skipped = failed = 0
 
-    for number, index, text in jobs:
+    for number, index, text, scene_style in jobs:
         scene_key = f"{number}-{index}"
         target = OUTPUT_DIR / f"{number}-{index}.wav"
 
@@ -253,7 +264,7 @@ def main() -> int:
 
         try:
             audio = synthesize_with_retry(
-                key, args.model, args.voice, args.style, text, label=target.name
+                key, args.model, args.voice, scene_style, text, label=target.name
             )
             target.write_bytes(audio)
             mark_generated(f"{number}-{index}")

@@ -6,7 +6,8 @@
 @if ($story)
     @php
         $image = $story->imageUrl();
-        $gallery = $story->sceneImages();
+        // المشاهد أطول من الصور، فالصور تُعاد؛ نعرضها مرة واحدة في المعرض
+        $gallery = array_values(array_unique($story->sceneImages()));
         $lessons = is_array($story->lessons) ? $story->lessons : [];
         $keywords = is_array($story->keywords) ? $story->keywords : [];
     @endphp
