@@ -113,21 +113,31 @@ class AdultJourneyTest extends TestCase
 
         $firstAyah = Ayah::where('surah_id', $this->surah->id)->where('number_in_surah', 1)->firstOrFail();
 
-        $this->actingAs($this->user->fresh())
-            ->postJson(route('api.memorize.ayah-status'), [
-                'session_id' => $sessionId,
-                'ayah_id' => $firstAyah->id,
-                'status' => 'memorized',
-                'is_perfect' => true,
-            ])->assertOk();
+        // المهمة تُنجز فقط بعد تسجيل كل آيات نطاقها متقنة
+        $itemAyahs = Ayah::where('surah_id', $firstItem->surah_id)
+            ->whereBetween('number_in_surah', [$firstItem->ayah_start, $firstItem->ayah_end])
+            ->orderBy('number_in_surah')
+            ->get();
 
-        $this->actingAs($this->user->fresh())
+        foreach ($itemAyahs as $itemAyah) {
+            $this->actingAs($this->user->fresh())
+                ->postJson(route('api.memorize.ayah-status'), [
+                    'session_id' => $sessionId,
+                    'ayah_id' => $itemAyah->id,
+                    'status' => 'memorized',
+                    'is_perfect' => true,
+                ])->assertOk();
+        }
+
+        $completed = $this->actingAs($this->user->fresh())
             ->postJson(route('api.memorize.complete'), [
                 'session_id' => $sessionId,
-                'perfect_count' => 3,
-                'mistakes_count' => 0,
-            ])->assertOk();
+            ])->assertOk()
+            ->json();
 
+        $this->assertSame($itemAyahs->count(), $completed['ayahs_count']);
+        $this->assertSame($itemAyahs->count(), $completed['perfect_count']);
+        $this->assertSame(0, $completed['mistakes_count']);
         $this->assertSame('done', $firstItem->fresh()->status);
         $this->assertSame(1, Session::where('user_id', $this->user->id)->completed()->count());
 

@@ -123,8 +123,6 @@ class MemorizeTest extends TestCase
 
         $this->actingAs($this->user)->post(route('api.memorize.complete'), [
             'session_id' => $session->id,
-            'perfect_count' => 0,
-            'mistakes_count' => 1,
         ])->assertStatus(200);
 
         $session->refresh();
@@ -142,6 +140,99 @@ class MemorizeTest extends TestCase
         ]);
 
         $this->assertSame(1, $this->user->adultProfile()->first()->current_streak);
+    }
+
+    /** @test */
+    public function completing_a_session_without_recorded_ayahs_is_rejected()
+    {
+        $session = Session::factory()->create([
+            'user_id' => $this->user->id,
+            'plan_id' => $this->plan->id,
+            'type' => 'memorize',
+            'status' => 'in_progress',
+            'started_at' => now()->subMinutes(3),
+        ]);
+
+        $this->planItem->update(['status' => 'in_progress']);
+
+        $this->actingAs($this->user)->postJson(route('api.memorize.complete'), [
+            'session_id' => $session->id,
+            'perfect_count' => 3,
+            'mistakes_count' => 0,
+        ])->assertStatus(422);
+
+        $this->assertSame('in_progress', $session->fresh()->status);
+        $this->assertSame('in_progress', $this->planItem->fresh()->status);
+    }
+
+    /** @test */
+    public function client_counts_cannot_complete_a_plan_item()
+    {
+        AdultProfile::create(['user_id' => $this->user->id]);
+
+        $session = Session::factory()->create([
+            'user_id' => $this->user->id,
+            'plan_id' => $this->plan->id,
+            'type' => 'memorize',
+            'status' => 'in_progress',
+            'started_at' => now()->subMinutes(4),
+        ]);
+
+        $this->planItem->update(['status' => 'in_progress']);
+
+        $ayah = $this->surah->ayahs()->where('number_in_surah', 1)->firstOrFail();
+
+        $this->actingAs($this->user)->postJson(route('api.memorize.ayah-status'), [
+            'session_id' => $session->id,
+            'ayah_id' => $ayah->id,
+            'status' => 'memorized',
+            'is_perfect' => true,
+        ])->assertOk();
+
+        // العميل يزعم إتمام ثلاث آيات، والخادم يعرف أنه سُجّلت واحدة فقط
+        $this->actingAs($this->user)->postJson(route('api.memorize.complete'), [
+            'session_id' => $session->id,
+            'perfect_count' => 3,
+            'mistakes_count' => 0,
+        ])->assertOk();
+
+        $session->refresh();
+        $this->assertSame(1, $session->ayahs_count);
+        $this->assertSame(1, $session->perfect_count);
+        $this->assertSame(0, $session->mistakes_count);
+
+        $this->assertDatabaseHas('plan_items', [
+            'id' => $this->planItem->id,
+            'status' => 'needs_review',
+        ]);
+    }
+
+    /** @test */
+    public function cannot_mark_an_ayah_outside_the_plan_item_range()
+    {
+        $session = Session::factory()->create([
+            'user_id' => $this->user->id,
+            'plan_id' => $this->plan->id,
+            'type' => 'memorize',
+            'status' => 'in_progress',
+            'started_at' => now()->subMinutes(2),
+        ]);
+
+        $this->planItem->update(['status' => 'in_progress']);
+
+        $outside = $this->surah->ayahs()->where('number_in_surah', 5)->firstOrFail();
+
+        $this->actingAs($this->user)->postJson(route('api.memorize.ayah-status'), [
+            'session_id' => $session->id,
+            'ayah_id' => $outside->id,
+            'status' => 'memorized',
+            'is_perfect' => true,
+        ])->assertStatus(422);
+
+        $this->assertDatabaseMissing('session_ayahs', [
+            'session_id' => $session->id,
+            'ayah_id' => $outside->id,
+        ]);
     }
 
     /** @test */

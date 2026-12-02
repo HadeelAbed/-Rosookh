@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Ayah;
 use App\Models\PlanItem;
 use App\Models\Session;
 use App\Models\SessionAyah;
 use App\Services\MemorizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
 class MemorizeController extends Controller
@@ -59,6 +61,13 @@ class MemorizeController extends Controller
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
+        // لا يُقبل وسم آية خارج نطاق المهمة التي فُتحت لها الجلسة
+        $item = $this->sessionPlanItem($session);
+
+        if ($item && ! $this->ayahBelongsToItem((int) $request->ayah_id, $item)) {
+            return response()->json(['error' => 'Ayah is outside this plan item'], 422);
+        }
+
         $sessionAyah = SessionAyah::updateOrCreate(
             [
                 'session_id' => $session->id,
@@ -77,10 +86,9 @@ class MemorizeController extends Controller
 
     public function complete(Request $request, MemorizationService $service): JsonResponse
     {
+        // العدّادات تُحسب من سجل الآيات في الخادم، فلا يُقبل شيء منها من العميل
         $request->validate([
             'session_id' => 'required|exists:sessions,id',
-            'perfect_count' => 'integer|min:0',
-            'mistakes_count' => 'integer|min:0',
             'notes' => 'nullable|string',
         ]);
 
@@ -95,25 +103,37 @@ class MemorizeController extends Controller
         }
 
         $plan = $session->plan;
-        $currentItem = $plan?->getNextItem();
+        $currentItem = $this->sessionPlanItem($session);
         $sessionAyahs = $session->sessionAyahs()->get();
 
-        // عدد الآيات المنجزة: آيات المهمة كاملة، أو ما وُسم داخل الجلسة إن لم توجد مهمة
-        $ayahsCount = max($sessionAyahs->count(), (int) ($currentItem?->ayahs_count ?? 0));
-        $mistakesCount = $request->integer('mistakes_count');
+        // الآيات التي وُسمت فعلًا (المتقنة وتلك التي تحتاج مراجعة)، دون المتخطّاة
+        $attempted = $sessionAyahs
+            ->whereIn('status', ['memorized', 'needs_review'])
+            ->keyBy('ayah_id');
+
+        if ($attempted->isEmpty()) {
+            return response()->json(['error' => 'No ayahs were recorded in this session'], 422);
+        }
+
+        $ayahsCount = $attempted->count();
+        $perfectCount = $attempted->where('is_perfect', true)->count();
+        $mistakesCount = $ayahsCount - $perfectCount;
+
+        // المهمة تُنجز فقط إذا سُجّلت كل آيات نطاقها متقنةً — لا بقرار العميل
+        $itemCompleted = $currentItem !== null && $this->itemFullyMemorized($currentItem, $attempted);
 
         $session->update([
             'status' => 'completed',
             'ended_at' => now(),
             'duration_seconds' => $session->started_at->diffInSeconds(now()),
             'ayahs_count' => $ayahsCount,
-            'perfect_count' => $request->integer('perfect_count'),
+            'perfect_count' => $perfectCount,
             'mistakes_count' => $mistakesCount,
             'notes' => $request->notes,
         ]);
 
         // كل آية محفوظة تدخل دورة المراجعة بنفس تأخير بقية المسارات
-        foreach ($sessionAyahs as $sessionAyah) {
+        foreach ($attempted as $sessionAyah) {
             $service->scheduleReview(
                 $session->user_id,
                 $sessionAyah->ayah_id,
@@ -126,7 +146,7 @@ class MemorizeController extends Controller
         // Update plan item status
         if ($plan) {
             if ($currentItem) {
-                if ($mistakesCount === 0) {
+                if ($itemCompleted) {
                     $currentItem->markDone($session->id);
                 } else {
                     $currentItem->markNeedsReview();
@@ -151,5 +171,51 @@ class MemorizeController extends Controller
         }
 
         return response()->json($session->fresh());
+    }
+
+    /**
+     * المهمة التي فُتحت لها الجلسة: الجارية، وإلا التالية في الخطة.
+     */
+    private function sessionPlanItem(Session $session): ?PlanItem
+    {
+        $plan = $session->plan;
+
+        if (! $plan) {
+            return null;
+        }
+
+        return $plan->items()->where('status', 'in_progress')->first() ?? $plan->getNextItem();
+    }
+
+    private function ayahBelongsToItem(int $ayahId, PlanItem $item): bool
+    {
+        return Ayah::whereKey($ayahId)
+            ->where('surah_id', $item->surah_id)
+            ->whereBetween('number_in_surah', [$item->ayah_start, $item->ayah_end])
+            ->exists();
+    }
+
+    /**
+     * كل آيات نطاق المهمة مسجّلة في هذه الجلسة ومتقنة؟
+     *
+     * @param  Collection<int, SessionAyah>  $attempted
+     */
+    private function itemFullyMemorized(PlanItem $item, Collection $attempted): bool
+    {
+        $itemAyahs = Ayah::where('surah_id', $item->surah_id)
+            ->whereBetween('number_in_surah', [$item->ayah_start, $item->ayah_end])
+            ->pluck('id');
+
+        if ($itemAyahs->isEmpty()) {
+            return false;
+        }
+
+        return $itemAyahs->every(function (int $ayahId) use ($attempted): bool {
+            $sessionAyah = $attempted->get($ayahId);
+
+            return $sessionAyah !== null
+                && $sessionAyah->status === 'memorized'
+                && $sessionAyah->is_perfect === true;
+        });
     }
 }

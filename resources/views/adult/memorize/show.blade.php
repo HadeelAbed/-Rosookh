@@ -268,7 +268,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 await fetch('/api/memorize/complete', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-                    body: JSON.stringify({ session_id: id, perfect_count: memorized, mistakes_count: needsReview })
+                    // العدّادات تُحسب في الخادم من سجل الآيات، فلا نرسلها من هنا
+                    body: JSON.stringify({ session_id: id })
                 });
             } catch (err) {
                 console.error('Session complete error:', err);
