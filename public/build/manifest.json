@@ -13,7 +13,7 @@
     "src": "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Cr_EAz0r.css",
+    "file": "assets/app-C4G4frWf.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },

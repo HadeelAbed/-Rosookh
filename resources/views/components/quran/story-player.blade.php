@@ -26,7 +26,7 @@
                                  src="{{ $sceneImage }}"
                                  alt="رسم توضيحي للمشهد {{ $index + 1 }} من حكاية سورة {{ $story->surah->name_ar }}"
                                  loading="{{ $index === 0 ? 'eager' : 'lazy' }}"
-                                 class="h-56 w-full object-cover transition-opacity duration-300 sm:h-72 {{ $index === 0 ? '' : 'hidden' }}">
+                                 class="aspect-[1392/752] w-full object-cover transition-opacity duration-300 {{ $index === 0 ? '' : 'hidden' }}">
                         @endif
                     @endforeach
                     <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/85 via-white/5 to-transparent"></div>
@@ -37,7 +37,7 @@
             @elseif ($image)
                 <div class="relative">
                     <img src="{{ $image }}" alt="رسم توضيحي لحكاية سورة {{ $story->surah->name_ar }}"
-                         class="h-52 w-full object-cover sm:h-64">
+                         class="aspect-video w-full object-cover">
                     <div class="absolute inset-0 bg-gradient-to-t from-white/90 via-white/10 to-transparent"></div>
                     <span class="chip absolute right-4 top-4 bg-white/90 text-rosookh-primary shadow-sm">
                         حكاية سورة {{ $story->surah->name_ar }}
