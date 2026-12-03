@@ -436,7 +436,8 @@ Route::middleware(['auth', 'role:child'])->prefix('kids')->name('child.')->group
         ]);
     })->name('surahs.show');
 
-    Route::post('back-to-family', [FamilyController::class, 'back'])->name('family.back');
+    // رابط عادي (GET) حتى يعمل زر «رجوع إلى حسابي» من كل المتصفحات دون وسيط نموذج
+    Route::match(['get', 'post'], 'back-to-family', [FamilyController::class, 'back'])->name('family.back');
 });
 
 /*

@@ -27,16 +27,19 @@
 
                 <div class="flex items-center gap-2 sm:gap-3">
                     @if (session('family.owner_id'))
-                        <form method="POST" action="{{ route('child.family.back') }}">
-                            @csrf
-                            <button type="submit" class="chip" title="العودة إلى حساب ولي الأمر">رجوع إلى حسابي</button>
-                        </form>
+                        <a href="{{ route('child.family.back') }}" class="chip whitespace-nowrap" title="العودة إلى حساب ولي الأمر" aria-label="العودة إلى حساب ولي الأمر">
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            <span>رجوع إلى حسابي</span>
+                        </a>
                     @endif
-                    <span class="chip">
-                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.9-5.2 2.9 1-5.9L1.5 7.7l5.9-.8L10 1.5z"/></svg>
-                        {{ $totalStars ?? Auth::user()->childProfile?->total_stars ?? 0 }} نجمة
+                    {{-- الأغلفة حول الشرائح ضرورية: تنسيق .chip يفرض display فيتغلّب على hidden --}}
+                    <span class="hidden sm:inline-flex">
+                        <span class="chip">
+                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.9-5.2 2.9 1-5.9L1.5 7.7l5.9-.8L10 1.5z"/></svg>
+                            {{ $totalStars ?? Auth::user()->childProfile?->total_stars ?? 0 }} نجمة
+                        </span>
                     </span>
-                    <span class="hidden sm:inline-flex chip">{{ $levelName ?? Auth::user()->childProfile?->getLevelName() ?? 'بذرة' }}</span>
+                    <span class="hidden md:inline-flex"><span class="chip">{{ $levelName ?? Auth::user()->childProfile?->getLevelName() ?? 'بذرة' }}</span></span>
                     <button type="button" data-kid-sounds-toggle class="chip cursor-pointer" aria-pressed="false" aria-label="إيقاف الأصوات" title="إيقاف الأصوات">
                         <svg data-kid-sounds-icon="on" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/>
