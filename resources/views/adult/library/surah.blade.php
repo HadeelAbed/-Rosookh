@@ -1015,13 +1015,28 @@ document.addEventListener('DOMContentLoaded', () => {
         return previous[n];
     }
 
+    function skeleton(word) {
+        return (word || '').replace(/[اوي]/g, '');
+    }
+
     function isMatch(heard, expected) {
         if (!heard || !expected) return false;
         if (heard === expected) return true;
         if (expected.length < 3) return false;
         const allowed = expected.length >= 6 ? 2 : 1;
 
-        return levenshtein(heard, expected) <= allowed;
+        if (levenshtein(heard, expected) <= allowed) return true;
+
+        // نفس الكلمة بلا حروف المدّ: «مالك» ↔ «ملك»، «سليمان» ↔ «سليمن»
+        if (expected.length >= 4) {
+            const heardRoot = skeleton(heard);
+            const expectedRoot = skeleton(expected);
+
+            if (heardRoot && heardRoot === expectedRoot) return true;
+            if (heardRoot.length >= 4 && levenshtein(heardRoot, expectedRoot) <= 1) return true;
+        }
+
+        return false;
     }
 
     function hideAlert() {
@@ -1474,6 +1489,17 @@ document.addEventListener('DOMContentLoaded', () => {
         nextBtn.classList.add('ring-2', 'ring-rosookh-primary');
     }
 
+    const LOOKAHEAD = 6;
+
+    // كلمات كتبها المتعرّف بشكل مختلف أو تخطّاها: نكشفها ونكمل بدل ما يتعلّق التسميع
+    function skipWordsTo(index) {
+        for (let i = pointer; i < index; i++) {
+            flat[i]?.span.classList.remove('is-hidden', 'is-bad');
+        }
+
+        pointer = index;
+    }
+
     function consumeWords(heardWords) {
         let processed = 0;
 
@@ -1494,15 +1520,39 @@ document.addEventListener('DOMContentLoaded', () => {
                 // تكرار للكلمة السابقة — نتجاهله
                 continue;
             } else {
-                const now = Date.now();
+                // ربما تخطّى المتعرّف كلمة أو كتبها بعيداً عن الصواب: نبحث عنها في الكلمات القليلة التالية
+                let jump = 0;
 
-                if (lastMistakeWord.word !== word || now - lastMistakeWord.at > 2500) {
-                    mistakes++;
-                    lastMistakeWord = { word, at: now };
-                    showAlert(`الكلمة غير صحيحة: سمعنا «${word}» — أعد الكلمة المظللة بالأحمر`);
+                for (let k = 1; k <= LOOKAHEAD && pointer + k < flat.length; k++) {
+                    if (isMatch(word, flat[pointer + k].norm)) {
+                        jump = k;
+                        break;
+                    }
                 }
 
-                flashWrongWord(pointer);
+                if (jump > 0) {
+                    mistakes++;
+                    skipWordsTo(pointer + jump);
+                    revealWord(pointer);
+                    pointer++;
+                    lastMistakeWord = { word: '', at: 0 };
+
+                    if (mode === 'surah') {
+                        const nextWord = flat[pointer];
+                        syncMushafPosition(Boolean(nextWord) && nextWord.ayahIndex !== flat[pointer - 1].ayahIndex);
+                    }
+                } else {
+                    const now = Date.now();
+
+                    if (lastMistakeWord.word !== word || now - lastMistakeWord.at > 3000) {
+                        mistakes++;
+                        lastMistakeWord = { word, at: now };
+                        showAlert(`لم نطابق «${word}» — أكمل التسميع، وإذا توقّف التقدّم أعد الكلمة المظللة بالأحمر.`);
+                    }
+
+                    flashWrongWord(pointer);
+                    // لا نتوقف عن الاستماع: بقية كلامك قد يطابق ما بعدها
+                }
             }
 
             if (pointer >= flat.length) {
@@ -1947,13 +1997,28 @@ document.addEventListener('DOMContentLoaded', () => {
         return previous[n];
     }
 
+    function skeleton(word) {
+        return (word || '').replace(/[اوي]/g, '');
+    }
+
     function isMatch(heard, expected) {
         if (!heard || !expected) return false;
         if (heard === expected) return true;
         if (expected.length < 3) return false;
         const allowed = expected.length >= 6 ? 2 : 1;
 
-        return levenshtein(heard, expected) <= allowed;
+        if (levenshtein(heard, expected) <= allowed) return true;
+
+        // نفس الكلمة بلا حروف المدّ: «مالك» ↔ «ملك»، «سليمان» ↔ «سليمن»
+        if (expected.length >= 4) {
+            const heardRoot = skeleton(heard);
+            const expectedRoot = skeleton(expected);
+
+            if (heardRoot && heardRoot === expectedRoot) return true;
+            if (heardRoot.length >= 4 && levenshtein(heardRoot, expectedRoot) <= 1) return true;
+        }
+
+        return false;
     }
 
     function toArabicDigits(value) {
@@ -2110,6 +2175,17 @@ document.addEventListener('DOMContentLoaded', () => {
         showSuccess('🎉 بارك الله فيك! أتممت تسميع السورة كاملة — كل ما سمّعته محفوظ ويظهر عند رجوعك.');
     }
 
+    const LOOKAHEAD = 6;
+
+    // كلمات كتبها المتعرّف بشكل مختلف أو تخطّاها: نكشفها ونكمل بدل ما يتعلّق التسميع
+    function skipWordsTo(index) {
+        for (let i = pointer; i < index; i++) {
+            words[i]?.span.classList.remove('is-tasmee-hidden', 'is-tasmee-bad');
+        }
+
+        pointer = index;
+    }
+
     function consumeWords(heardWords) {
         let processed = 0;
 
@@ -2135,15 +2211,37 @@ document.addEventListener('DOMContentLoaded', () => {
                 // تكرار للكلمة السابقة — نتجاهله
                 continue;
             } else {
-                attemptForWord++;
-                flashWrong(current.span);
-                showAlert(`سمعنا «${word}» — الكلمة المظللة بالأحمر هي التالية، أعدها ثم أكمل.`);
+                // ربما تخطّى المتعرّف كلمة أو كتبها بعيداً عن الصواب: نبحث عنها في الكلمات القليلة التالية
+                let jump = 0;
 
-                if (attemptForWord >= 2) {
-                    giveHint();
+                for (let k = 1; k <= LOOKAHEAD && pointer + k < words.length; k++) {
+                    if (isMatch(word, words[pointer + k].norm)) {
+                        jump = k;
+                        break;
+                    }
                 }
 
-                break;
+                if (jump > 0) {
+                    skipWordsTo(pointer + jump);
+
+                    const matched = words[pointer];
+                    reveal(matched.span, 'ok');
+                    pointer++;
+                    attemptForWord = 0;
+                    save();
+                    afterAdvance(matched.number);
+                } else {
+                    attemptForWord++;
+                    flashWrong(current.span);
+
+                    if (attemptForWord === 1) {
+                        showAlert(`لم نطابق «${word}» — أكمل، ونعيدك للكلمة عند التوقف.`);
+                    }
+
+                    if (attemptForWord >= 2) {
+                        giveHint();
+                    }
+                }
             }
         }
 
