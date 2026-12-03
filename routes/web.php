@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\MemorizeController as ApiMemorizeController;
 use App\Http\Controllers\Api\PlanController as ApiPlanController;
 use App\Http\Controllers\Api\ReciteController as ApiReciteController;
 use App\Http\Controllers\Api\ReviewController as ApiReviewController;
+use App\Http\Controllers\Api\TasmeeProgressController as ApiTasmeeProgressController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
@@ -595,6 +596,10 @@ Route::middleware(['auth', 'throttle:60,1'])->prefix('api')->group(function () {
         Route::post('ayah-status', [ApiMemorizeController::class, 'updateAyahStatus'])->name('ayah-status');
         Route::post('complete', [ApiMemorizeController::class, 'complete'])->name('complete');
     });
+
+    // تقدّم التسميع والاستماع في السورة: محفوظ على الحساب لا في المتصفح فقط
+    Route::get('tasmee-progress/{surah}', [ApiTasmeeProgressController::class, 'show'])->name('api.tasmee.progress.show');
+    Route::post('tasmee-progress/{surah}', [ApiTasmeeProgressController::class, 'store'])->name('api.tasmee.progress.store');
 
     Route::prefix('recite')->name('api.recite.')->group(function () {
         Route::post('start', [ApiReciteController::class, 'start'])->name('start');

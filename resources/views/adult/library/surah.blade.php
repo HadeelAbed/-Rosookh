@@ -342,6 +342,63 @@
 
 @push('scripts')
 <script>
+// تقدّم التسميع محفوظ على الحساب: localStorage يسرّع العرض، والخادم يجعل نفس
+// الحفظ يظهر في أي متصفح يفتح به المستخدم حسابه.
+window.rosookhTasmeeSync = (() => {
+    const surahId = @json($surah->id);
+    const loadUrl = @json(route('api.tasmee.progress.show', $surah));
+    const storeUrl = @json(route('api.tasmee.progress.store', $surah));
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+    let timer = null;
+    let pending = {};
+    let loaded = null;
+
+    function flush() {
+        if (!Object.keys(pending).length) return;
+
+        const body = pending;
+        pending = {};
+
+        fetch(storeUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify({ payload: body }),
+            keepalive: true,
+        }).catch(() => {});
+    }
+
+    return {
+        surahId,
+        load() {
+            if (!loaded) {
+                loaded = fetch(loadUrl, { headers: { 'Accept': 'application/json' } })
+                    .then(response => (response.ok ? response.json() : null))
+                    .then(data => data?.payload || null)
+                    .catch(() => null);
+            }
+
+            return loaded;
+        },
+        save(patch) {
+            pending = { ...pending, ...patch };
+            clearTimeout(timer);
+            timer = setTimeout(flush, 2000);
+        },
+        flush,
+    };
+})();
+
+window.addEventListener('pagehide', () => window.rosookhTasmeeSync?.flush());
+</script>
+@endpush
+
+@push('scripts')
+<script>
 document.addEventListener('DOMContentLoaded', () => {
     const audio = new Audio();
     let currentBtn = null;
@@ -579,6 +636,8 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem(LISTENING_KEY, JSON.stringify(resumeState));
         } catch (e) {}
 
+        window.rosookhTasmeeSync?.save({ listening: resumeState });
+
         refreshPlayAllLabel();
     }
 
@@ -589,10 +648,30 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.removeItem(LISTENING_KEY);
         } catch (e) {}
 
+        window.rosookhTasmeeSync?.save({ listening: null });
+
         refreshPlayAllLabel();
     }
 
     refreshPlayAllLabel();
+
+    // نجيب المحفوظ على الحساب (من متصفح آخر) ونستخدمه إن كان أحدث من محفوظ هذا المتصفح
+    window.rosookhTasmeeSync?.load().then(payload => {
+        if (!payload) return;
+
+        if (payload.listening && (!resumeState || (payload.listening.at || 0) > (resumeState.at || 0))) {
+            resumeState = payload.listening;
+
+            try {
+                localStorage.setItem(LISTENING_KEY, JSON.stringify(resumeState));
+            } catch (error) {
+                // تجاهل
+            }
+
+            refreshPlayAllLabel();
+        }
+
+    });
 
     function stopSingleAyahPlayback() {
         audio.pause();
@@ -986,17 +1065,21 @@ document.addEventListener('DOMContentLoaded', () => {
             saveTimer = null;
         }
 
+        const snapshot = {
+            ayah: idx,
+            mode,
+            revealed: savedRevealed,
+            done: Array.from(doneAyahs),
+            at: Date.now(),
+        };
+
         try {
-            localStorage.setItem(progressKey(), JSON.stringify({
-                ayah: idx,
-                mode,
-                revealed: savedRevealed,
-                done: Array.from(doneAyahs),
-                at: Date.now(),
-            }));
+            localStorage.setItem(progressKey(), JSON.stringify(snapshot));
         } catch (error) {
             // تجاهل
         }
+
+        window.rosookhTasmeeSync?.save({ progress: snapshot });
     }
 
     function loadProgress() {
@@ -1014,6 +1097,28 @@ document.addEventListener('DOMContentLoaded', () => {
             return null;
         }
     }
+
+    // تقدّم التسميع المحفوظ على الحساب (من متصفح آخر) يحلّ محل محفوظ هذا المتصفح إن كان أحدث
+    window.rosookhTasmeeSync?.load().then(payload => {
+        const remote = payload?.progress;
+        if (!remote) return;
+
+        let local = null;
+
+        try {
+            local = JSON.parse(localStorage.getItem(progressKey()) || 'null');
+        } catch (error) {
+            local = null;
+        }
+
+        if (!local || (remote.at || 0) > (local.at || 0)) {
+            try {
+                localStorage.setItem(progressKey(), JSON.stringify(remote));
+            } catch (error) {
+                // تجاهل
+            }
+        }
+    });
 
     // حفظ عدد الكلمات التي سمّعها في الآية حتى تبقى ظاهرة عند الرجوع
     function rememberReveal(index) {
@@ -1856,11 +1961,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function save() {
+        const snapshot = { pointer, at: Date.now() };
+
         try {
-            localStorage.setItem(storageKey, JSON.stringify({ pointer, at: Date.now() }));
+            localStorage.setItem(storageKey, JSON.stringify(snapshot));
         } catch (error) {
             // تجاهل
         }
+
+        window.rosookhTasmeeSync?.save({ inline: snapshot });
     }
 
     function load() {
@@ -2326,7 +2435,38 @@ document.addEventListener('DOMContentLoaded', () => {
     // عند فتح وضع التسميع الكامل (المصحف) نوقف المايك المدمج حتى لا يتداخلا
     document.getElementById('tasmee-open')?.addEventListener('click', () => stopListening());
 
-    restore();
+    // موضع التسميع من الحساب (متصفح آخر) يحلّ محل المحلي إن كان أحدث
+    function useServerPointer(payload) {
+        const remote = payload?.inline;
+        if (!remote || typeof remote.pointer !== 'number') return;
+
+        let local = null;
+
+        try {
+            local = JSON.parse(localStorage.getItem(storageKey) || 'null');
+        } catch (error) {
+            local = null;
+        }
+
+        if (!local || (remote.at || 0) > (local.at || 0)) {
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(remote));
+            } catch (error) {
+                // تجاهل
+            }
+        }
+    }
+
+    const serverPayload = window.rosookhTasmeeSync?.load();
+
+    if (serverPayload) {
+        serverPayload.then(payload => {
+            useServerPointer(payload);
+            restore();
+        });
+    } else {
+        restore();
+    }
 });
 </script>
 @endpush
