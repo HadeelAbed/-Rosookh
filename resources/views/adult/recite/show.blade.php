@@ -549,7 +549,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function normalizeArabic(input) {
         return (input || '')
-            .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+            // الألف الخنجرية في الرسم العثماني (ٱلْعَـٰلَمِينَ) تُحفظ ألفاً حتى تطابق النطق
+            .replace(/\u0670/g, '\u0627')
+            .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]/g, '')
             .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
             .replace(/\u0649/g, '\u064A')
             .replace(/\u0629/g, '\u0647')
@@ -645,29 +647,35 @@ document.addEventListener('DOMContentLoaded', () => {
         stopMic(false);
     }
 
-    function consumeWords(heardWords) {
+    function consumeWords(heardWords, isFinal = true) {
         let processed = 0;
         const index = activeMicIndex;
         const list = slideWords[index] || [];
+        const lastWord = heardWords[heardWords.length - 1];
 
         for (const word of heardWords) {
-            processed++;
-
             if (!listening || index === null) break;
             if (pointer >= list.length) break;
 
             const current = list[pointer];
 
             if (isMatch(word, current.norm)) {
+                processed++;
                 current.span.classList.remove('is-hidden', 'is-bad');
                 current.span.classList.add('is-ok');
                 pointer++;
                 attempts = 0;
                 rememberReveal(index);
             } else if (pointer > 0 && isMatch(word, list[pointer - 1].norm)) {
-                // تكرار للكلمة السابقة — نتجاهله
+                // تكرار للكلمة السابقة — نعدّه مستهلكاً حتى لا يُقارن من جديد بالكلمة التالية
+                processed++;
                 continue;
+            } else if (!isFinal && word === lastWord) {
+                // آخر كلمة في نتيجة مؤقتة قد تكون نصف منطوقة (ٱلْعَـٰلَمِينَ ← العالم) —
+                // ننتظر النتيجة النهائية بدل أن نحسبها خطأً ونحرقها
+                break;
             } else {
+                processed++;
                 attempts++;
                 mistakesBySlide[activeMicIndex] = (mistakesBySlide[activeMicIndex] || 0) + 1;
                 current.span.classList.remove('is-hidden');
@@ -800,7 +808,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // المطابقة تجري على النتائج المؤقتة أيضاً لتظهر الكلمة لحظة نطقها
                 if (listening && heardWords.length > already) {
-                    const processed = consumeWords(heardWords.slice(already));
+                    const processed = consumeWords(heardWords.slice(already), result.isFinal);
                     interimConsumed.set(i, already + processed);
                 }
 

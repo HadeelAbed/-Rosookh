@@ -535,6 +535,7 @@
         let allRecited = false;
         let restartTimer = null;
         let restartFailures = 0;
+        let interimConsumed = new Map();
         let lastHeardAt = Date.now();
 
         Object.keys(boxByIndex).forEach(key => {
@@ -552,7 +553,9 @@
 
         function normalizeArabic(input) {
             return (input || '')
-                .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+                // الألف الخنجرية في الرسم العثماني (ٱلْعَـٰلَمِينَ) تُحفظ ألفاً حتى تطابق النطق
+                .replace(/\u0670/g, '\u0627')
+                .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]/g, '')
                 .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
                 .replace(/\u0649/g, '\u064A')
                 .replace(/\u0629/g, '\u0647')
@@ -625,15 +628,19 @@
             if (next) next.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        function consumeTranscript(text) {
-            if (allRecited) return;
+        // يُرجع عدد الكلمات التي استُهلكت من النص المُلتقط، حتى لا تُقارن مرتين
+        function consumeTranscript(text, isFinal = true) {
+            if (allRecited) return 0;
             const heardWords = normalizeArabic(text).split(' ').filter(Boolean);
+            const lastWord = heardWords[heardWords.length - 1];
+            let used = 0;
 
             for (const word of heardWords) {
                 if (micPointer >= words.length) break;
                 const current = words[micPointer];
 
                 if (isMatch(word, current.norm)) {
+                    used++;
                     current.span.classList.remove('is-hidden', 'is-bad');
                     current.span.classList.add('is-ok');
                     micPointer++;
@@ -645,9 +652,18 @@
                     }
                 } else if (micPointer > 0 && isMatch(word, words[micPointer - 1].norm)) {
                     // تكرار للكلمة السابقة — نتجاهله
+                    used++;
                     continue;
+                } else if (!isFinal && word === lastWord) {
+                    // آخر كلمة في نتيجة مؤقتة قد تكون نصف منطوقة — ننتظر النتيجة النهائية
+                    break;
                 } else {
+                    used++;
                     const index = current.ayahIndex;
+
+                    // الأخطاء تُحسب على النتائج النهائية فقط، فلا تومض كلمة صحيحة بالأحمر
+                    if (!isFinal) continue;
+
                     ayahMistakes[index] = (ayahMistakes[index] || 0) + 1;
                     current.span.classList.remove('is-hidden');
                     current.span.classList.add('is-bad');
@@ -670,6 +686,8 @@
                     break;
                 }
             }
+
+            return used;
         }
 
         function startMic() {
@@ -711,6 +729,7 @@
 
                 lastHeardAt = Date.now();
                 restartFailures = 0;
+                interimConsumed = new Map();
 
                 micState.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح 🎤';
                 micBtn.classList.remove('bg-rosookh-primary');
@@ -726,8 +745,17 @@
 
                 for (let i = event.resultIndex; i < event.results.length; i++) {
                     const result = event.results[i];
+                    const heard = normalizeArabic(result[0].transcript).split(' ').filter(Boolean);
+                    const already = interimConsumed.get(i) || 0;
+
+                    // نطابق على النتائج المؤقتة أيضاً حتى تظهر الكلمة لحظة نطقها
+                    if (!allRecited && heard.length > already) {
+                        const used = consumeTranscript(heard.slice(already).join(' '), result.isFinal);
+                        if (used > 0) interimConsumed.set(i, already + used);
+                    }
+
                     if (result.isFinal) {
-                        consumeTranscript(result[0].transcript);
+                        interimConsumed.delete(i);
                     } else {
                         interim += result[0].transcript + ' ';
                     }
