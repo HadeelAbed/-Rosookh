@@ -260,4 +260,33 @@ class MemorizeTest extends TestCase
             'status' => 'memorized',
         ]);
     }
+
+    /** @test */
+    public function recite_range_cannot_end_before_it_starts()
+    {
+        $response = $this->actingAs($this->user)->postJson(route('api.recite.start'), [
+            'surah_id' => $this->surah->id,
+            'ayah_start' => 5,
+            'ayah_end' => 2,
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors('ayah_end');
+        $this->assertDatabaseCount('sessions', 0);
+    }
+
+    /** @test */
+    public function creating_a_new_plan_pauses_the_previous_active_one()
+    {
+        $response = $this->actingAs($this->user)->post(route('adult.plan.store'), [
+            'name' => 'خطة جديدة',
+            'target_type' => 'surah',
+            'target_surah_id' => $this->surah->id,
+            'start_date' => now()->toDateString(),
+        ]);
+
+        $response->assertRedirect();
+        $this->assertSame('paused', $this->plan->fresh()->status);
+        $this->assertSame(1, $this->user->memorizationPlans()->where('status', 'active')->count());
+    }
 }

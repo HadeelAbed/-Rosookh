@@ -8,8 +8,6 @@ use App\Models\ChildProfile;
 use App\Models\MemorizationPlan;
 use App\Models\PlanItem;
 use App\Models\ReviewQueue;
-use App\Models\Session;
-use App\Models\SessionAyah;
 use App\Models\Surah;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -294,105 +292,6 @@ class MemorizationService
         return $this->chunkAyahsIntoDailyItems($range, (int) $ayahsPerDay, $plan, $offset);
     }
 
-    /**
-     * Start a new memorization session
-     */
-    public function startSession(User $user, array $data): Session
-    {
-        $session = Session::create([
-            'user_id' => $user->id,
-            'plan_id' => $data['plan_id'] ?? null,
-            'type' => $data['type'] ?? 'memorize',
-            'status' => 'in_progress',
-            'started_at' => now(),
-            'metadata' => $data['metadata'] ?? [],
-        ]);
-
-        // If plan_id provided, mark next item as in_progress
-        if ($data['plan_id']) {
-            $plan = MemorizationPlan::find($data['plan_id']);
-            $nextItem = $plan?->getNextItem();
-            if ($nextItem) {
-                $nextItem->markInProgress();
-            }
-        }
-
-        return $session;
-    }
-
-    /**
-     * Complete a session with results
-     */
-    public function completeSession(Session $session, array $ayahResults): Session
-    {
-        return DB::transaction(function () use ($session, $ayahResults) {
-            $perfectCount = 0;
-            $mistakesCount = 0;
-
-            foreach ($ayahResults as $result) {
-                $sessionAyah = SessionAyah::create([
-                    'session_id' => $session->id,
-                    'ayah_id' => $result['ayah_id'],
-                    'status' => $result['is_perfect'] ? 'memorized' : 'needs_review',
-                    'attempts' => $result['attempts'] ?? 1,
-                    'is_perfect' => $result['is_perfect'] ?? false,
-                    'audio_path' => $result['audio_path'] ?? null,
-                    'notes' => $result['notes'] ?? null,
-                ]);
-
-                if ($result['is_perfect']) {
-                    $perfectCount++;
-
-                    // المتقنة تدخل دورة المراجعة غداً حتى لا تنسى
-                    $this->scheduleReview($session->user_id, $result['ayah_id'], $session->id, null, 1);
-                } else {
-                    $mistakesCount++;
-
-                    // Schedule review
-                    $this->scheduleReview($session->user_id, $result['ayah_id'], $session->id, null, 0);
-                }
-            }
-
-            $session->update([
-                'status' => 'completed',
-                'ended_at' => now(),
-                'duration_seconds' => $session->started_at->diffInSeconds(now()),
-                'ayahs_count' => count($ayahResults),
-                'perfect_count' => $perfectCount,
-                'mistakes_count' => $mistakesCount,
-            ]);
-
-            // Update plan item if linked
-            if ($session->plan_id) {
-                $plan = MemorizationPlan::find($session->plan_id);
-                $currentItem = $plan?->getNextItem();
-                if ($currentItem && $mistakesCount === 0) {
-                    $currentItem->markDone($session->id);
-                } elseif ($currentItem) {
-                    $currentItem->markNeedsReview();
-                }
-
-                // Check if plan completed
-                if ($plan && $plan->items()->where('status', '!=', 'done')->count() === 0) {
-                    $plan->markCompleted();
-                    $this->awardAchievement($session->user_id, 'surah_completed', [
-                        'plan_id' => $plan->id,
-                        'surah_id' => $plan->target_surah_id,
-                    ]);
-                }
-            }
-
-            // Award streak achievements
-            $this->checkStreakAchievements($session->user_id);
-
-            return $session->fresh();
-        });
-    }
-
-    /**
-     * تأخير المراجعة الموحّد لكل مسارات التسميع (الكبير والطفل).
-     * المتقنة ٣ أيام، الجيدة يوماً، والمتعثرة تبقى مستحقة اليوم.
-     */
     public function reviewDelayForRating(string $rating): int
     {
         return match ($rating) {

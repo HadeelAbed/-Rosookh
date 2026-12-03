@@ -116,8 +116,6 @@ Route::middleware('auth')->group(function () {
 
     // User profile
     Route::get('profile', fn () => view('profile.edit'))->name('profile.edit');
-    Route::patch('profile', fn () => redirect()->back())->name('profile.update');
-    Route::delete('profile', fn () => redirect()->back())->name('profile.destroy');
 });
 
 /*
@@ -184,6 +182,9 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
         if ($type === 'page_range' && (empty($data['start_page']) || empty($data['end_page']))) {
             return back()->withErrors(['start_page' => 'حدد نطاق الصفحات'])->withInput();
         }
+
+        // خطة واحدة نشطة في كل وقت: الجديدة توقف السابقة بدل أن تتسابق عليها
+        auth()->user()->memorizationPlans()->where('status', 'active')->update(['status' => 'paused']);
 
         $plan = $service->createPlan(auth()->user(), [
             'name' => $data['name'],
@@ -587,7 +588,7 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth')->prefix('api')->group(function () {
+Route::middleware(['auth', 'throttle:60,1'])->prefix('api')->group(function () {
     Route::prefix('memorize')->name('api.memorize.')->group(function () {
         Route::post('start', [ApiMemorizeController::class, 'start'])->name('start');
         Route::post('ayah-status', [ApiMemorizeController::class, 'updateAyahStatus'])->name('ayah-status');

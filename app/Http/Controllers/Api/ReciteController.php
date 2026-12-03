@@ -19,7 +19,8 @@ class ReciteController extends Controller
         $request->validate([
             'surah_id' => 'required|exists:surahs,id',
             'ayah_start' => 'required|integer|min:1',
-            'ayah_end' => 'required|integer|min:1',
+            // نطاق معكوس (النهاية قبل البداية) كان يُنشئ جلسة بلا آيات
+            'ayah_end' => 'required|integer|min:1|gte:ayah_start',
         ]);
 
         $session = Session::create([
