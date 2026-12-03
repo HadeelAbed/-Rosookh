@@ -586,13 +586,27 @@ document.addEventListener('DOMContentLoaded', () => {
         return previous[n];
     }
 
+    // هيكل الكلمة بلا حروف المدّ: «الرحمن» و«الرحمان» يُنطقان مثل بعض
+    function skeleton(word) {
+        return word.replace(/[اوي]/g, '');
+    }
+
     function isMatch(heard, expected) {
         if (!heard || !expected) return false;
         if (heard === expected) return true;
         if (expected.length < 3) return false;
         const allowed = expected.length >= 6 ? 2 : 1;
 
-        return levenshtein(heard, expected) <= allowed;
+        if (levenshtein(heard, expected) <= allowed) return true;
+
+        if (expected.length >= 4) {
+            const heardRoot = skeleton(heard);
+            const expectedRoot = skeleton(expected);
+
+            if (heardRoot.length >= 3 && heardRoot === expectedRoot) return true;
+        }
+
+        return false;
     }
 
     function heardEl(index) {
@@ -647,6 +661,22 @@ document.addEventListener('DOMContentLoaded', () => {
         stopMic(false);
     }
 
+    function acceptWord(entry) {
+        entry.span.classList.remove('is-hidden', 'is-bad');
+        entry.span.classList.add('is-ok');
+    }
+
+    // الكلمة التي فاتت ولم تُنطق (أو نطقها المتعرّف بشكل مختلف تماماً)
+    function markMissed(entry) {
+        entry.span.classList.remove('is-hidden');
+        entry.span.classList.add('is-bad');
+    }
+
+    // قاعدة الالتقاط:
+    //  - النتيجة المؤقتة لا تلوّن شيئاً بالأحمر ولا تحرّك المؤشر إلا عند تطابق.
+    //  - لو لم تطابق الكلمة التالية أبحث عنها في الكلمات القادمة (٣ كلمات)،
+    //    لأن المتعرّف كثيراً ما يدمج كلمة أو يقفزها؛ كانت الكلمة الواحدة تُحرّق
+    //    بقية الآية فتصير كل الكلمات المقروءة بشكل صحيح حمراء.
     function consumeWords(heardWords, isFinal = true) {
         let processed = 0;
         const index = activeMicIndex;
@@ -658,12 +688,38 @@ document.addEventListener('DOMContentLoaded', () => {
             if (pointer >= list.length) break;
 
             const current = list[pointer];
+            const next = list[pointer + 1];
 
             if (isMatch(word, current.norm)) {
                 processed++;
-                current.span.classList.remove('is-hidden', 'is-bad');
-                current.span.classList.add('is-ok');
+                acceptWord(current);
                 pointer++;
+                attempts = 0;
+                rememberReveal(index);
+            } else if (next && word === current.norm + next.norm) {
+                // المتعرّف لصق كلمتين معاً — نقبلهما معاً
+                processed++;
+                acceptWord(current);
+                acceptWord(next);
+                pointer += 2;
+                attempts = 0;
+                rememberReveal(index);
+            } else if (pointer > 0 && isMatch(word, list[0].norm)) {
+                // بداية جديدة: قال أول كلمة في الآية — نرجع للبداية ونمسح ما بعدها
+                processed++;
+                pointer = 0;
+                savedRevealed[index] = 0;
+                saveSaved();
+
+                list.forEach((entry, i) => {
+                    if (i > 0) {
+                        entry.span.classList.remove('is-ok', 'is-bad');
+                        entry.span.classList.add('is-hidden');
+                    }
+                });
+
+                acceptWord(list[0]);
+                pointer = 1;
                 attempts = 0;
                 rememberReveal(index);
             } else if (pointer > 0 && isMatch(word, list[pointer - 1].norm)) {
@@ -675,26 +731,47 @@ document.addEventListener('DOMContentLoaded', () => {
                 // ننتظر النتيجة النهائية بدل أن نحسبها خطأً ونحرقها
                 break;
             } else {
-                processed++;
-                attempts++;
-                mistakesBySlide[activeMicIndex] = (mistakesBySlide[activeMicIndex] || 0) + 1;
-                current.span.classList.remove('is-hidden');
-                current.span.classList.add('is-bad');
+                // هل الكلمة التي سمعناها هي إحدى الكلمات القادمة؟ إذن ما قبلها فات
+                let ahead = 0;
 
-                const el = current.span;
-                setTimeout(() => {
-                    if (list[pointer] === current) {
-                        el.classList.remove('is-bad');
-                        el.classList.add('is-hidden');
+                for (let step = 1; step <= 3 && pointer + step < list.length; step++) {
+                    if (isMatch(word, list[pointer + step].norm)) {
+                        ahead = step;
+                        break;
                     }
-                }, 1500);
+                }
 
-                if (attempts >= 2) {
-                    const heard = heardEl(activeMicIndex);
-                    if (heard) {
-                        heard.textContent = `الكلمة المطلوبة: «${el.textContent}» — أعدها وأكمل.`;
-                        heard.classList.add('text-rosookh-primary');
+                if (ahead > 0) {
+                    processed++;
+
+                    for (let step = 0; step < ahead; step++) {
+                        markMissed(list[pointer + step]);
+                        mistakesBySlide[index] = (mistakesBySlide[index] || 0) + 1;
                     }
+
+                    pointer += ahead;
+                    acceptWord(list[pointer]);
+                    pointer++;
+                    attempts = 0;
+                    rememberReveal(index);
+                } else if (!isFinal) {
+                    // نتيجة مؤقتة غير مستقرة — لا نحكم عليها
+                    processed++;
+                    continue;
+                } else {
+                    // كلمة لم يفهمها المتعرّف: نتجاهلها ونبقي المؤشر مكانه
+                    processed++;
+                    attempts++;
+
+                    if (attempts >= 2) {
+                        const heard = heardEl(index);
+                        if (heard) {
+                            heard.textContent = `الكلمة المطلوبة: «${current.span.textContent}» — أعدها وأكمل.`;
+                            heard.classList.add('text-rosookh-primary');
+                        }
+                    }
+
+                    continue;
                 }
             }
 
@@ -728,7 +805,16 @@ document.addEventListener('DOMContentLoaded', () => {
         revealAyahText(index);
 
         const list = slideWords[index] || [];
-        const resumeFrom = Math.min(Number(savedRevealed[index] || 0), list.length);
+        let resumeFrom = Math.min(Number(savedRevealed[index] || 0), list.length);
+
+        // لو كانت الآية محفوظة كاملة من محاولة سابقة، يبدأ الالتقاط من أولها
+        // بدل أن يقف بعد آخر كلمة ولا يلتقط شيئاً
+        if (resumeFrom >= list.length) {
+            resumeFrom = 0;
+            savedRevealed[index] = 0;
+            saveSaved();
+        }
+
         pointer = resumeFrom;
 
         list.forEach((word, i) => {

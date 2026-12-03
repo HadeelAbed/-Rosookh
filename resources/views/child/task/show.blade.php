@@ -590,13 +590,37 @@
             return previous[n];
         }
 
+        // هيكل الكلمة بلا حروف المدّ: «الرحمن» و«الرحمان» يُنطقان مثل بعض
+        function skeleton(word) {
+            return word.replace(/[اوي]/g, '');
+        }
+
         function isMatch(heard, expected) {
             if (!heard || !expected) return false;
             if (heard === expected) return true;
             if (expected.length < 3) return false;
             const allowed = expected.length >= 6 ? 2 : 1;
 
-            return levenshtein(heard, expected) <= allowed;
+            if (levenshtein(heard, expected) <= allowed) return true;
+
+            if (expected.length >= 4) {
+                const heardRoot = skeleton(heard);
+                const expectedRoot = skeleton(expected);
+
+                if (heardRoot.length >= 3 && heardRoot === expectedRoot) return true;
+            }
+
+            return false;
+        }
+
+        function acceptWord(entry) {
+            entry.span.classList.remove('is-hidden', 'is-bad');
+            entry.span.classList.add('is-ok');
+        }
+
+        function markMissed(entry) {
+            entry.span.classList.remove('is-hidden');
+            entry.span.classList.add('is-bad');
         }
 
         function showMicAlert(message) {
@@ -629,27 +653,42 @@
         }
 
         // يُرجع عدد الكلمات التي استُهلكت من النص المُلتقط، حتى لا تُقارن مرتين
+        //
+        // قاعدة الالتقاط: لا نلوّن بالأحمر من نتيجة مؤقتة، ولا نُحرّق بقية الآية
+        // بكلمة واحدة قالها المتعرّف بشكل مختلف — نبحث عن الكلمة في الكلمات القادمة
+        // ونعتبر ما بينهما فقط هو الفائت.
         function consumeTranscript(text, isFinal = true) {
             if (allRecited) return 0;
             const heardWords = normalizeArabic(text).split(' ').filter(Boolean);
             const lastWord = heardWords[heardWords.length - 1];
             let used = 0;
 
+            const checkBoundary = () => {
+                const previous = words[micPointer - 1];
+                const nextWord = words[micPointer];
+
+                if (previous && (!nextWord || nextWord.ayahIndex !== previous.ayahIndex)) {
+                    finishAyah(previous.ayahIndex);
+                }
+            };
+
             for (const word of heardWords) {
                 if (micPointer >= words.length) break;
                 const current = words[micPointer];
+                const next = words[micPointer + 1];
 
                 if (isMatch(word, current.norm)) {
                     used++;
-                    current.span.classList.remove('is-hidden', 'is-bad');
-                    current.span.classList.add('is-ok');
+                    acceptWord(current);
                     micPointer++;
-
-                    const previous = words[micPointer - 1];
-                    const next = words[micPointer];
-                    if (!next || next.ayahIndex !== previous.ayahIndex) {
-                        finishAyah(previous.ayahIndex);
-                    }
+                    checkBoundary();
+                } else if (next && word === current.norm + next.norm) {
+                    // المتعرّف لصق كلمتين معاً
+                    used++;
+                    acceptWord(current);
+                    acceptWord(next);
+                    micPointer += 2;
+                    checkBoundary();
                 } else if (micPointer > 0 && isMatch(word, words[micPointer - 1].norm)) {
                     // تكرار للكلمة السابقة — نتجاهله
                     used++;
@@ -658,23 +697,37 @@
                     // آخر كلمة في نتيجة مؤقتة قد تكون نصف منطوقة — ننتظر النتيجة النهائية
                     break;
                 } else {
-                    used++;
-                    const index = current.ayahIndex;
+                    let ahead = 0;
 
-                    // الأخطاء تُحسب على النتائج النهائية فقط، فلا تومض كلمة صحيحة بالأحمر
-                    if (!isFinal) continue;
-
-                    ayahMistakes[index] = (ayahMistakes[index] || 0) + 1;
-                    current.span.classList.remove('is-hidden');
-                    current.span.classList.add('is-bad');
-                    const el = current.span;
-                    setTimeout(() => {
-                        if (words[micPointer] === current) {
-                            el.classList.remove('is-bad');
-                            el.classList.add('is-hidden');
+                    for (let step = 1; step <= 3 && micPointer + step < words.length; step++) {
+                        if (isMatch(word, words[micPointer + step].norm)) {
+                            ahead = step;
+                            break;
                         }
-                    }, 1400);
-                    showMicAlert(`سمعنا «${word}» — أعد الكلمة المظللة بالأحمر`);
+                    }
+
+                    if (ahead > 0) {
+                        used++;
+
+                        for (let step = 0; step < ahead; step++) {
+                            const skipped = words[micPointer + step];
+                            ayahMistakes[skipped.ayahIndex] = (ayahMistakes[skipped.ayahIndex] || 0) + 1;
+                            markMissed(skipped);
+                        }
+
+                        micPointer += ahead;
+                        acceptWord(words[micPointer]);
+                        micPointer++;
+                        checkBoundary();
+                    } else if (!isFinal) {
+                        // نتيجة مؤقتة غير مستقرة — لا نحكم عليها
+                        used++;
+                        continue;
+                    } else {
+                        // كلمة لم يفهمها المتعرّف: نتجاهلها ونبقي المؤشر مكانه
+                        used++;
+                        showMicAlert(`سمعنا «${word}» — أعد الكلمة المظللة بالأحمر`);
+                    }
                 }
 
                 if (micPointer >= words.length) {
