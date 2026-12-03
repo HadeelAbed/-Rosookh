@@ -70,6 +70,49 @@ PROMPTS = {
     "108-5": f"{SALEM} and {GRANDPA} stand side by side in prayer on a simple mat, hands raised, warm light around them, calm room with an arched window.",
     "108-6": f"{SALEM} kindly offers bread to a younger child sitting on a doorstep, {GRANDPA} watching with a proud smile nearby, warm neighborhood alley, soft light.",
     "108-7": f"{SALEM} sits by the small river at sunset smiling softly, {GRANDPA} beside him, golden reflections on the water, peaceful closing mood.",
+
+    # سورة الفاتحة
+    "1-1": f"{SALEM} stands in prayer beside {GRANDPA} in a small neighbourhood mosque, both facing the same direction, soft warm light from a side window, calm rows of prayer rugs behind them.",
+    "1-2": f"After prayer {SALEM} and {GRANDPA} sit together on the mosque carpet, the grandfather smiling warmly with an open hand as he explains, the boy listening with bright eyes.",
+    "1-3": f"{SALEM} and {GRANDPA} walk home on a warm sand-coloured street of low houses and palm trees; the boy points at a long winding path ahead where a family and an old traveller walk together, gentle golden light.",
+    "1-4": f"{SALEM} stands on a prayer mat at home with both hands raised in supplication, eyes closed and calm; {GRANDPA} beside him with hands raised too, warm evening light through an arched window.",
+
+    # سورة قريش
+    "106-1": f"{SALEM} and {GRANDPA} stand at the edge of Makkah watching a caravan of camels loaded with bundles and baskets getting ready to leave, low stone houses behind, warm morning light.",
+    "106-2": "A wide desert caravan of camels and traders carrying goods winds between soft dunes, tiny figures on the camels, warm hazy sunlight, calm and safe mood, seen from a small rise.",
+    "106-3": f"{SALEM} and {GRANDPA} sit on a low stone wall with the Kaaba softly visible in the background; the old man explains gently with one raised hand, distant camels on the horizon.",
+    "106-4": f"{SALEM} looks toward the Kaaba with a thoughtful smile while {GRANDPA} rests a hand on his shoulder, warm afternoon light, calm courtyard, palm shadows.",
+
+    # سورة الماعون
+    "107-1": "A busy market pavement: a small orphan boy with a patched shirt and a torn shoe sits alone beside a crate, holding out an empty hand; a man in a dark cloak walks past with a cold turned-away face, no contact between them, muted colours.",
+    "107-2": f"{SALEM} stands a few steps away holding {GRANDPA}'s hand, looking sad and up at him; the little orphan boy sits nearby on the pavement, market stalls softly blurred behind.",
+    "107-3": f"{GRANDPA} sits with {SALEM} on a low wooden bench, an open mushaf on his lap, one finger raised as he explains seriously but kindly, the boy listening closely, calm shade.",
+    "107-4": f"{GRANDPA} holds a simple clay water jug in one hand and gestures toward a neighbour's closed door, {SALEM} watching and thinking, warm simple alley, soft light.",
+    "107-5": f"{SALEM} smiles as he hands a plate of food to the little orphan boy sitting on a doorstep; {GRANDPA} watches proudly from a few steps away, warm evening alley, pink sky.",
+
+    # سورة النصر
+    "110-1": f"{SALEM} and {GRANDPA} sit side by side on a small rocky hill overlooking Makkah at golden hour, houses and the Kaaba small below them, wide calm sky.",
+    "110-2": "Crowds of people in simple light clothes walking into Makkah in groups through a wide valley, some raising their hands in joy, warm light, seen from above, peaceful not crowded-chaotic.",
+    "110-3": f"{GRANDPA} raises his hands in humble praise with a soft smile; {SALEM} looks up at him brightly, the city small behind them at dusk, warm lantern glow.",
+    "110-4": f"{SALEM} and {GRANDPA} stand on the hill with hands raised in supplication at sunset, warm silhouettes, first stars in a violet sky, peaceful closing mood.",
+
+    # سورة الإخلاص
+    "112-1": f"{SALEM} walks beside {GRANDPA} on a path between tall palm trees, looking up at him with a big curious question; the grandfather stops and turns to him kindly, dappled light.",
+    "112-2": f"{GRANDPA} sits in palm shade with {SALEM} close beside him, an open mushaf on his lap and a finger on the page, gentle explaining gesture, warm afternoon.",
+    "112-3": "A vast calm night sky over soft rolling dunes with one single bright steady star far above, no other stars, quiet sense of oneness and peace, no figures, no text, gentle gradients.",
+    "112-4": f"{SALEM} walks home counting on his fingers as he repeats, smiling; {GRANDPA} walks beside him with a proud warm smile, low houses and palm trees, golden hour.",
+
+    # سورة الفلق
+    "113-1": "A dim children's bedroom at night: a small boy's bed with a blanket pulled up over the head, only a tuft of dark hair showing, moonlight through the window, a soft gentle shadow on the curtain, cozy not frightening.",
+    "113-2": f"{GRANDPA} sits on the edge of the bed with a hand on {SALEM}'s shoulder; the boy peeks out from the blanket, warm bedside lamp light, calm and safe.",
+    "113-3": "A soft dawn breaking over dark gentle hills: the first pale light splitting the night sky, a few birds waking, calm hopeful mood, no people, no text.",
+    "113-4": f"Bright morning: {SALEM} opens the bedroom window with a happy relieved smile, sunlight pouring in; {GRANDPA} stands behind him smiling warmly, curtain gently moving.",
+
+    # سورة الناس
+    "114-1": f"{SALEM} walks with {GRANDPA} on a quiet street, one hand resting on his chest with a thoughtful worried look, the grandfather glancing at him kindly, soft afternoon light.",
+    "114-2": f"{SALEM} and {GRANDPA} sit together on a simple bench under a tree, the old man calm and reassuring with an open hand, the boy listening and relaxing, warm light.",
+    "114-3": "A soft grey whisper-like swirling shape dissolving into tiny sparkles as warm golden light appears beside it, abstract and gentle, dark blue background, no faces, no scary features, hopeful.",
+    "114-4": f"A peaceful night bedroom: {SALEM} lies in bed with his hands together and eyes closed, calm smile; {GRANDPA} stands at the door smiling warmly, warm lamp glow and stars in the window.",
 }
 
 
