@@ -131,6 +131,7 @@
                         <span id="inline-mic-label">سمّع بصوتك</span>
                     </button>
                     <button id="inline-hint" type="button" class="btn-outline btn-sm">تلميح للكلمة التالية</button>
+                    <button id="inline-restart" type="button" class="btn-outline btn-sm">إعادة من البداية</button>
                     <span id="inline-counter" class="text-sm text-rosookh-textMuted">سمّع الآيات بالميكروفون — كل كلمة تصيبها تظهر</span>
                 </div>
                 <p id="inline-heard" class="mt-2 text-sm text-rosookh-textMuted min-h-[1.25rem]"></p>
@@ -851,6 +852,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const successEl = document.getElementById('tasmee-success');
     const micBtn = document.getElementById('tasmee-mic');
     const nextBtn = document.getElementById('tasmee-next');
+    const retryBtn = document.getElementById('tasmee-retry');
     const prevBtn = document.getElementById('tasmee-prev');
     const singleView = document.getElementById('tasmee-single-view');
     const mushafView = document.getElementById('tasmee-mushaf-view');
@@ -1034,9 +1036,21 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // إعادة تسميع الآية من جديد: نمسح المحفوظ لها فقط
+    // إعادة التسميع من جديد: نمسح المحفوظ للآية، أو لكل آيات الصفحة في وضع المصحف
     function resetCurrentAyah() {
-        if (mode !== 'single') return;
+        if (mode === 'surah') {
+            buildPageGroups();
+            const group = pageGroups[pageIndex];
+            if (!group) return;
+
+            group.ayahs.forEach(aIdx => {
+                delete savedRevealed[aIdx];
+                doneAyahs.delete(aIdx);
+            });
+
+            saveProgress();
+            return;
+        }
 
         delete savedRevealed[idx];
         doneAyahs.delete(idx);
@@ -1277,6 +1291,10 @@ document.addEventListener('DOMContentLoaded', () => {
         modeSurahBtn.classList.toggle('is-active', isSurah);
         modeSingleBtn.setAttribute('aria-pressed', String(!isSurah));
         modeSurahBtn.setAttribute('aria-pressed', String(isSurah));
+
+        if (retryBtn) {
+            retryBtn.textContent = isSurah ? 'إعادة الصفحة' : 'إعادة المحاولة';
+        }
     }
 
     function setMode(newMode) {
@@ -1639,9 +1657,21 @@ document.addEventListener('DOMContentLoaded', () => {
         startListening();
     });
 
-    document.getElementById('tasmee-retry').addEventListener('click', () => {
+    retryBtn.addEventListener('click', () => {
         stopListening();
         resetCurrentAyah();
+
+        // في وضع المصحف نبدأ الصفحة من أولها بدل أن يبقى النص مكشوفاً
+        if (mode === 'surah') {
+            buildPageGroups();
+            const group = pageGroups[pageIndex];
+            mistakes = 0;
+            finished = false;
+            resetStatus('أعدنا الصفحة من أولها — اضغط «ابدأ التسميع» واتلُ من جديد.');
+            renderMushafPage(pageIndex, group ? group.ayahs[0] : idx);
+            return;
+        }
+
         renderAyah();
     });
 
@@ -1737,6 +1767,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const micBtn = document.getElementById('inline-mic');
     const micLabel = document.getElementById('inline-mic-label');
     const hintBtn = document.getElementById('inline-hint');
+    const restartBtn = document.getElementById('inline-restart');
     const counterEl = document.getElementById('inline-counter');
     const heardEl = document.getElementById('inline-heard');
     const alertEl = document.getElementById('inline-alert');
@@ -2261,6 +2292,31 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         giveHint();
+    });
+
+    // إعادة التسميع من أول السورة بدون مغادرة الصفحة
+    restartBtn?.addEventListener('click', () => {
+        stopListening();
+
+        pointer = 0;
+        attemptForWord = 0;
+        doneSet.clear();
+        save();
+
+        words.forEach(word => {
+            word.span.classList.remove('is-tasmee-ok', 'is-tasmee-hint', 'is-tasmee-bad');
+            word.span.classList.add('is-tasmee-hidden');
+        });
+
+        items.forEach(item => item.classList.remove('is-tasmee-done', 'is-tasmee-active'));
+        alertEl.classList.add('hidden');
+        heardEl.textContent = 'أعدنا السورة من أولها — اضغط «سمّع بصوتك» وابدأ من جديد.';
+
+        updateStatus();
+
+        if (words.length) {
+            focusAyah(words[0].number);
+        }
     });
 
     document.querySelectorAll('.ayah-mic-btn').forEach(btn => {
