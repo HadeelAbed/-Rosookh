@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\RecitationController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SurahController;
+use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Adult\DashboardController as AdultDashboardController;
 use App\Http\Controllers\Adult\FamilyController;
@@ -571,6 +572,12 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::get('surahs/{surah}/ayahs', [SurahController::class, 'ayahs'])->name('surahs.ayahs');
     Route::resource('recitations', RecitationController::class)->except('show');
     Route::get('settings', fn () => view('admin.settings.index'))->name('settings.index');
+
+    // تحديث الموقع على استضافة بلا SSH
+    Route::get('system', [SystemController::class, 'index'])->name('system.index');
+    Route::post('system/update', [SystemController::class, 'update'])
+        ->middleware('throttle:6,1')
+        ->name('system.update');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/students', [ReportController::class, 'students'])->name('reports.students');
     Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');
