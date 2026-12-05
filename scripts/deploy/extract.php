@@ -16,11 +16,27 @@
 declare(strict_types=1);
 
 $token = '__DEPLOY_TOKEN__';
-$zipPath = dirname(__DIR__).'/rosookh.zip';
-$dest = dirname(__DIR__);
 
-if (! is_file(__FILE__) || $token === '' || $token === '__DEPLOY_TOKEN__') {
+// يعمل الملف سواء وُضع في جذر الموقع أو داخل public/:
+// إن كان الأرشيف بجانبه فالجذر هو مجلده، وإلا فهو المجلد الأعلى.
+$dest = is_file(__DIR__.'/rosookh.zip') ? __DIR__ : dirname(__DIR__);
+$zipPath = $dest.'/rosookh.zip';
+
+// التوكن يُحقن عند الرفع؛ طوله 32 حرفاً على الأقل وإلا فسكربت غير مفعّل.
+if (strlen($token) < 32) {
     http_response_code(404);
+    exit;
+}
+
+if (($_GET['a'] ?? '') === 'ping') {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'pong' => true,
+        'php' => PHP_VERSION,
+        'zip' => is_file($zipPath) ? filesize($zipPath) : 0,
+        'dir' => basename($dest),
+        'writable' => is_writable($dest),
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

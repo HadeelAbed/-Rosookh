@@ -50,6 +50,10 @@ $mail = [];
 
 foreach ($mailKeys as $key) {
     $value = $local[$key] ?? '';
+    // القيم في .env المحلي قد تكون بين علامتي تنصيص؛ نزيلها قبل إعادة كتابتها
+    if (strlen($value) > 1 && ($value[0] === '"' || $value[0] === "'") && $value[strlen($value) - 1] === $value[0]) {
+        $value = substr($value, 1, -1);
+    }
     if ($value === '') {
         fwrite(STDERR, "✗ القيمة $key فارغة في .env المحلي — لا يمكن إرسال بريد التحقق.\n");
         exit(1);
@@ -60,7 +64,7 @@ foreach ($mailKeys as $key) {
 $appKey = 'base64:'.base64_encode(random_bytes(32));
 $installToken = bin2hex(random_bytes(24)); // 48 حرفاً
 
-$appUrl = getenv('APP_URL') ?: 'http://rosookh.byethost5.com';
+$appUrl = getenv('APP_URL') ?: 'https://rosookh.byethost5.com';
 $dbHost = getenv('DB_HOST') ?: 'sql304.byethost5.com';
 $dbName = getenv('DB_DATABASE') ?: 'b5_43618615_ROSOOKH';
 $dbUser = getenv('DB_USERNAME') ?: 'b5_43618615';
@@ -72,6 +76,13 @@ if ($dbPass === '' || str_starts_with($dbPass, 'PASTE')) {
 }
 
 $secure = str_starts_with($appUrl, 'https://') ? 'true' : 'false';
+
+// الهروب من علامات التنصيص وعلامة \ قبل وضع القيم بين "..."
+$escape = static fn (string $v): string => str_replace(['\\', '"'], ['\\\\', '\\"'], $v);
+
+$username = $escape($mail['MAIL_USERNAME']);
+$password = $escape($mail['MAIL_PASSWORD']);
+$fromAddress = $escape($mail['MAIL_FROM_ADDRESS']);
 
 $env = <<<ENV
 # رُسوخ — إعدادات الإنتاج (محلي فقط — لا يُرفع إلى Git)
@@ -111,6 +122,7 @@ SESSION_DOMAIN=null
 SESSION_SECURE_COOKIE=$secure
 SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=lax
+SESSION_TABLE=app_sessions
 
 BROADCAST_CONNECTION=log
 FILESYSTEM_DISK=local
@@ -122,10 +134,10 @@ CACHE_PREFIX=rosookh
 MAIL_MAILER={$mail['MAIL_MAILER']}
 MAIL_HOST={$mail['MAIL_HOST']}
 MAIL_PORT={$mail['MAIL_PORT']}
-MAIL_USERNAME="{$mail['MAIL_USERNAME']}"
-MAIL_PASSWORD="{$mail['MAIL_PASSWORD']}"
+MAIL_USERNAME="{$username}"
+MAIL_PASSWORD="{$password}"
 MAIL_ENCRYPTION={$mail['MAIL_ENCRYPTION']}
-MAIL_FROM_ADDRESS="{$mail['MAIL_FROM_ADDRESS']}"
+MAIL_FROM_ADDRESS="{$fromAddress}"
 MAIL_FROM_NAME="\${APP_NAME}"
 
 FEEDBACK_NOTIFY_EMAIL=

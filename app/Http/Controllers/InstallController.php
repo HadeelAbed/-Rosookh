@@ -109,14 +109,23 @@ class InstallController extends Controller
 
     private function finish(): string
     {
-        $this->artisan('storage:link');
-        $this->artisan('config:cache');
-        $this->artisan('view:cache');
-        $this->artisan('event:cache');
+        // بعض الاستضافات المجانية تمنع symlink أو كتابة الكاش؛ لا نُفشل التركيب بسببها.
+        $skipped = [];
+
+        foreach (['storage:link', 'config:cache', 'view:cache', 'event:cache'] as $command) {
+            try {
+                $this->artisan($command);
+            } catch (Throwable $error) {
+                report($error);
+                $skipped[] = $command;
+            }
+        }
 
         file_put_contents(storage_path('app/installed.lock'), now()->toDateTimeString());
 
-        return 'اكتمل التركيب. احذف INSTALL_TOKEN من .env ثم احذف هذا الملف من السيرفر.';
+        return $skipped === []
+            ? 'اكتمل التركيب. احذف INSTALL_TOKEN من .env ثم احذف هذا الملف من السيرفر.'
+            : 'اكتمل التركيب (تخطّينا: '.implode(', ', $skipped).'). احذف INSTALL_TOKEN من .env.';
     }
 
     private function ensureEnabled(): void

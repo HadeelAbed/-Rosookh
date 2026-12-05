@@ -4,6 +4,8 @@
     RewriteEngine On
     # حجب مسارات الفحص الشائعة التي تستخدمها أدوات اختراق المواقع
     RewriteRule ^(wp-login\.php|wp-admin|wp-includes|xmlrpc\.php|phpmyadmin|adminer\.php|shell\.php|vendor|storage/logs) - [F,L]
+    # بدون هذا الشرط تعيد Apache كتابة public/ إلى public/public/ بلا نهاية (خطأ 500)
+    RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 
