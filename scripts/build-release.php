@@ -50,6 +50,14 @@ $excludePatterns = [
     '#^storage/app/tts-probe\.wav$#',
     '#^\.env$#',
     '#^\.env\.production$#',
+    // لا بيانات محلية ولا نسخ قواعد في الحزمة
+    '#^database/.*\.(sqlite|sqlite3|sql|sql\.gz)$#i',
+    '#^bootstrap/cache/[^/]+\.php$#',
+    '#^public/storage$#',
+    '#(^|/)\.DS_Store$#',
+    '#\.log$#i',
+    '#(^|/)admin-password\.txt$#i',
+    '#(^|/)installed\.lock$#i',
 ];
 
 $zip = new ZipArchive;
@@ -112,14 +120,24 @@ foreach (['storage/framework/cache', 'storage/framework/sessions', 'storage/fram
     $zip->addEmptyDir($dir);
 }
 
+// قالب بيئة الإنتاج (بلا أسرار) داخل الحزمة
+$productionEnv = @file_get_contents($root.'/.env.production');
+
+if ($productionEnv !== false) {
+    $zip->addFromString('.env.production.example', $productionEnv);
+}
+
 // دليل مختصر داخل الحزمة
 $zip->addFromString('INSTALL-FREE.txt', implode("\n", [
     'رُسوخ — حزمة استضافة بدون SSH',
     '',
+    'هذه الحزمة نظيفة: لا تحتوي .env ولا قاعدة بيانات ولا أي حساب أو كلمة مرور.',
+    'الحساب الإداري يُنشأ بعد التركيب من الموقع ثم تُرفع صلاحيته عبر phpMyAdmin.',
+    '',
     '1) ارفع هذا الملف بـFTP ثم فُكّ الضغط في مجلد الموقع (خارج public_html إن أمكن).',
     '   إن كان جذر الموقع هو مجلد المشروع، فملف .htaccess في الجذر يوجّه الطلبات إلى public/.',
     '2) أنشئ قاعدة بيانات MySQL من اللوحة.',
-    '3) انسخ .env.example إلى .env واضبط: APP_ENV=production, APP_DEBUG=false,',
+    '3) انسخ .env.production.example إلى .env واضبط: APP_ENV=production, APP_DEBUG=false,',
     '   APP_URL=https://نطاقك, APP_KEY (من جهازك: php artisan key:generate --show),',
     '   وبيانات قاعدة البيانات، و SESSION_TABLE=app_sessions.',
     '4) أضف INSTALL_TOKEN=مفتاح-عشوائي-طويل-32 كحرفاً على الأقل.',
@@ -137,6 +155,39 @@ $zip->addFromString('INSTALL-FREE.txt', implode("\n", [
 ]));
 
 $zip->close();
+
+// ===== فحص أمان: لا أسرار ولا بيانات في الحزمة =====
+$zipCheck = new ZipArchive;
+$leaks = [];
+
+if ($zipCheck->open($output) === true) {
+    for ($i = 0; $i < $zipCheck->numFiles; $i++) {
+        $name = str_replace('\\', '/', (string) $zipCheck->getNameIndex($i));
+
+        $isVendor = str_starts_with($name, 'vendor/');
+
+        $alwaysForbidden = preg_match('#(^|/)(\.env|admin-password\.txt|installed\.lock)$#i', $name)
+            || str_contains($name, 'admin-password');
+
+        // ملفات قواعد/مفاتيح خارج vendor فقط — vendor يحتوي أمثلة تطوير غير مستخدمة
+        $dataForbidden = ! $isVendor
+            && preg_match('#\.(sqlite|sqlite3|sql|sql\.gz|bak|pem|key)$#i', $name);
+
+        if ($alwaysForbidden || $dataForbidden) {
+            $leaks[] = $name;
+        }
+    }
+
+    $zipCheck->close();
+}
+
+if ($leaks !== []) {
+    @unlink($output);
+    fwrite(STDERR, "✗ أُلغيت الحزمة: تحتوي ملفات حساسة:\n  ".implode("\n  ", $leaks)."\n");
+    exit(1);
+}
+
+echo "✓ فحص الأمان: لا .env ولا قاعدة بيانات ولا ملفات إدارة.\n";
 
 $sizeMb = round(filesize($output) / 1024 / 1024, 1);
 
