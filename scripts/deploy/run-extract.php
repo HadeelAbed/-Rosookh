@@ -66,5 +66,5 @@ while (true) {
 echo "✓ اكتمل فكّ الضغط: $offset ملفاً في $rounds دفعة.\n";
 
 if ($errors !== []) {
-    echo "⚠ ملفات فشلت (".count($errors)."):\n  ".implode("\n  ", array_slice($errors, 0, 15))."\n";
+    echo '⚠ ملفات فشلت ('.count($errors)."):\n  ".implode("\n  ", array_slice($errors, 0, 15))."\n";
 }

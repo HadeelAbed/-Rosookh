@@ -9,6 +9,14 @@
  */
 
 declare(strict_types=1);
+use Database\Seeders\AudioFileSeeder;
+use Database\Seeders\AyahSeeder;
+use Database\Seeders\RecitationSeeder;
+use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\SurahSeeder;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Env;
 
 $token = '__DEPLOY_TOKEN__';
 $root = __DIR__;
@@ -75,9 +83,9 @@ if ($action === 'boot') {
         echo "step: bootstrap\n";
         $app = require $root.'/bootstrap/app.php';
         echo "step: kernel\n";
-        $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+        $kernel = $app->make(Kernel::class);
         echo "step: handle\n";
-        $request = Illuminate\Http\Request::create((string) ($_GET['u'] ?? '/'), 'GET');
+        $request = Request::create((string) ($_GET['u'] ?? '/'), 'GET');
         $response = $kernel->handle($request);
         echo 'STATUS '.$response->getStatusCode()."\n";
         echo substr((string) $response->getContent(), 0, 800);
@@ -106,11 +114,11 @@ if ($action === 'cli') {
     $allowed = [
         'migrate' => ['migrate', ['--force' => true]],
         'status' => ['migrate:status', []],
-        'content' => ['db:seed', ['--class' => Database\Seeders\RolePermissionSeeder::class, '--force' => true]],
-        'surahs' => ['db:seed', ['--class' => Database\Seeders\SurahSeeder::class, '--force' => true]],
-        'recitations' => ['db:seed', ['--class' => Database\Seeders\RecitationSeeder::class, '--force' => true]],
-        'ayahs' => ['db:seed', ['--class' => Database\Seeders\AyahSeeder::class, '--force' => true]],
-        'audio' => ['db:seed', ['--class' => Database\Seeders\AudioFileSeeder::class, '--force' => true]],
+        'content' => ['db:seed', ['--class' => RolePermissionSeeder::class, '--force' => true]],
+        'surahs' => ['db:seed', ['--class' => SurahSeeder::class, '--force' => true]],
+        'recitations' => ['db:seed', ['--class' => RecitationSeeder::class, '--force' => true]],
+        'ayahs' => ['db:seed', ['--class' => AyahSeeder::class, '--force' => true]],
+        'audio' => ['db:seed', ['--class' => AudioFileSeeder::class, '--force' => true]],
         'stories' => ['quran:import-kids-content', ['--force' => true]],
         'link' => ['storage:link', []],
         'config' => ['config:cache', []],
@@ -169,7 +177,7 @@ if ($action === 'fix2fa') {
     $set = implode(', ', array_map(static fn (string $c): string => "`$c` = NULL", $targets));
     $affected = $pdo->exec('UPDATE users SET '.$set);
 
-    echo 'cleared: '.implode(', ', $targets)." — rows: ".$affected."\n";
+    echo 'cleared: '.implode(', ', $targets).' — rows: '.$affected."\n";
 
     // تنظيف كاش Spatie/الإعدادات
     foreach (glob($root.'/storage/framework/cache/data/*') ?: [] as $entry) {
@@ -218,7 +226,7 @@ if ($action === 'clean') {
             $pdo->exec('DELETE FROM `'.$table.'`');
             echo "cleared $table\n";
         } catch (Throwable $e) {
-            echo "skip $table (" . substr($e->getMessage(), 0, 60) . ")\n";
+            echo "skip $table (".substr($e->getMessage(), 0, 60).")\n";
         }
     }
 
@@ -232,7 +240,7 @@ if ($action === 'clean') {
 
     $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
 
-    echo "remaining users: ".$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn()."\n";
+    echo 'remaining users: '.$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn()."\n";
     echo 'admin id: '.$adminId."\n";
     exit;
 }
@@ -259,13 +267,13 @@ if ($action === 'stats') {
         }
     }
 
-    echo "emails: ";
+    echo 'emails: ';
     foreach ($pdo->query('SELECT email, type FROM users ORDER BY id') as $row) {
         echo $row['email'].'('.$row['type'].') ';
     }
     echo "\n";
 
-    echo "users by type: ";
+    echo 'users by type: ';
     foreach ($pdo->query('SELECT type, COUNT(*) c FROM users GROUP BY type') as $row) {
         echo $row['type'].'='.$row['c'].' ';
     }
@@ -357,7 +365,7 @@ if ($action === 'env-test') {
     echo 'putenv exists: '.(function_exists('putenv') ? 'yes' : 'no')."\n";
 
     try {
-        $repository = Illuminate\Support\Env::getRepository();
+        $repository = Env::getRepository();
         $dotenv = Dotenv\Dotenv::create($repository, $root, '.env');
         $dotenv->load();
         echo "env loaded ok\n";
@@ -384,7 +392,7 @@ if ($action === 'steps') {
 
     require $root.'/vendor/autoload.php';
     $app = require $root.'/bootstrap/app.php';
-    $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+    $kernel = $app->make(Kernel::class);
 
     $reflection = new ReflectionClass($kernel);
     $property = $reflection->getProperty('bootstrappers');
@@ -393,7 +401,7 @@ if ($action === 'steps') {
     foreach ($property->getValue($kernel) as $bootstrapper) {
         echo 'boot '.$bootstrapper.' ... ';
         $app->make($bootstrapper)->bootstrap($app);
-        echo "ok (" . round(microtime(true) - $GLOBALS['t0'], 2) . "s)\n";
+        echo 'ok ('.round(microtime(true) - $GLOBALS['t0'], 2)."s)\n";
     }
 
     echo "all bootstrappers done\n";
@@ -405,7 +413,7 @@ if ($action === 'bootstrap-only') {
     error_reporting(E_ALL);
     require $root.'/vendor/autoload.php';
     $app = require $root.'/bootstrap/app.php';
-    $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+    $kernel = $app->make(Kernel::class);
     $method = new ReflectionMethod($kernel, 'bootstrap');
     $method->setAccessible(true);
     $method->invoke($kernel);
