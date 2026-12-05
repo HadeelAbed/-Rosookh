@@ -378,6 +378,64 @@ if ($action === 'admin') {
     exit;
 }
 
+if ($action === 'dbhosts') {
+    ini_set('display_errors', '1');
+    error_reporting(E_ALL);
+
+    $env = (string) file_get_contents($root.'/.env');
+    preg_match('/^DB_DATABASE=(.*)$/m', $env, $d);
+    preg_match('/^DB_USERNAME=(.*)$/m', $env, $u);
+    preg_match('/^DB_PASSWORD=(.*)$/m', $env, $p);
+
+    $hosts = ['localhost', '127.0.0.1', 'sql304.byethost5.com', 'sql304.byethost.com', 'sql.byethost5.com'];
+
+    foreach ($hosts as $host) {
+        $ip = @gethostbyname($host);
+        echo str_pad($host, 26).' dns='.($ip === $host ? 'FAIL' : $ip).'  ';
+
+        $started = microtime(true);
+        $socket = @fsockopen($host, 3306, $errno, $errstr, 6);
+
+        if ($socket) {
+            fclose($socket);
+            echo 'tcp3306=OK '.round((microtime(true) - $started) * 1000)."ms\n";
+            continue;
+        }
+
+        echo 'tcp3306=FAIL ('.$errno.': '.substr((string) $errstr, 0, 40).') '.round((microtime(true) - $started) * 1000)."ms\n";
+    }
+
+    echo "\n-- pdo attempts --\n";
+    foreach ($hosts as $host) {
+        $started = microtime(true);
+
+        try {
+            $pdo = new PDO(
+                'mysql:host='.$host.';dbname='.trim($d[1]).';charset=utf8mb4',
+                trim($u[1]),
+                trim($p[1]),
+                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 8]
+            );
+            echo $host.': OK users='.$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn().' ('.round(microtime(true) - $started, 1)."s)\n";
+        } catch (Throwable $e) {
+            echo $host.': '.substr($e->getMessage(), 0, 90).' ('.round(microtime(true) - $started, 1)."s)\n";
+        }
+    }
+    exit;
+}
+
+if ($action === 'pwinfo') {
+    $env = (string) file_get_contents($root.'/.env');
+    preg_match('/^DB_HOST=(.*)$/m', $env, $h);
+    preg_match('/^DB_DATABASE=(.*)$/m', $env, $d);
+    preg_match('/^DB_USERNAME=(.*)$/m', $env, $u);
+    preg_match('/^DB_PASSWORD=(.*)$/m', $env, $p);
+    $pdo = new PDO('mysql:host='.trim($h[1]).';dbname='.trim($d[1]).';charset=utf8mb4', trim($u[1]), trim($p[1]), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $row = $pdo->query('SELECT id, email, password, two_factor_secret, two_factor_confirmed_at, two_factor_method, two_factor_recovery_codes, type, is_active, email_verified_at FROM users WHERE type="admin" ORDER BY id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    echo json_encode($row, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n";
+    exit;
+}
+
 if ($action === 'env-test') {
     ini_set('display_errors', '1');
     error_reporting(E_ALL);
