@@ -21,3 +21,5 @@
 /.DS_Store
 Thumbs.db
 /storage/backups
+
+/storage/app/installed.lock

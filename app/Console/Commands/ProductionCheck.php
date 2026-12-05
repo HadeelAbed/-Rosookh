@@ -209,6 +209,18 @@ class ProductionCheck extends Command
         );
 
         $this->checkAssets();
+
+        $installToken = (string) config('install.token');
+
+        if ($installToken !== '') {
+            $this->status(
+                'warn',
+                'INSTALL_TOKEN',
+                is_file(storage_path('app/installed.lock'))
+                    ? 'التركيب مكتمل — احذف المفتاح من .env'
+                    : 'صفحة التركيب ما زالت مفتوحة — احذف المفتاح بعد اكتمال التركيب'
+            );
+        }
     }
 
     /**

@@ -232,32 +232,50 @@ sudo docker compose -f docker-compose.server.yml exec -T mysql \
 
 هذه الاستضافة تعطيك PHP 8.3 وMySQL 8 و5GB، لكن **بلا SSH** وحد رفع 10MB وسقف 50 ألف زيارة يومياً، وفي Byet **لا بريد** في الخطة المجانية.
 
-**محلياً:**
+هذه الاستضافة بلا SSH، لذلك أضفت **معهد تركيب من المتصفح** ينفّذ الهجرات والاستيراد بدل الطرفية.
+
+**1) محلياً — ابنِ حزمة الرفع:**
 
 ```bash
-# 1) جهّز قاعدة البيانات كاملة (يحتاج تشغيل MySQL في XAMPP)
-php artisan migrate:fresh --seed
-php artisan quran:import-kids-content --force
-
-# 2) صدّر نسخة SQL（phpMyAdmin يستوردها مباشرة）
-bash scripts/backup-db.sh
-# النسخة في storage/backups/*.sql.gz
-
-# 3) ابنِ حزمة الرفع (كود + vendor + public/build)
 php scripts/build-release.php
+# الناتج: var/releases/rosookh-free-*.zip (كود + vendor + public/build)
 ```
 
-**على الاستضافة:**
+**2) على الاستضافة:**
 
-1. أنشئ قاعدة MySQL من اللوحة، وارفع الحزمة بـ**FTP** (مدير الملفات محدود بـ10MB) ثم فُكّ الضغط داخل مجلد الموقع. إن كان جذر الموقع هو المجلد الرئيسي، فملف `.htaccess` في الجذر يوجّه كل الطلبات إلى `public/`.
-2. استورد نسخة SQL من phpMyAdmin.
-3. انسخ `.env.example` إلى `.env` واضبط: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY` (من جهازك: `php artisan key:generate --show`), وبيانات القاعدة، و`SESSION_TABLE=app_sessions`.
-4. صلاحيات `storage` و`bootstrap/cache` إلى 755.
-5. **لا تحاول تشغيل artisan — لا توجد طرفية.** أي تغيير في القاعدة عبر phpMyAdmin.
+1. أنشئ قاعدة MySQL من اللوحة.
+2. ارفع الحزمة بـ**FTP** (مدير الملفات محدود بـ10MB) ثم فُكّ الضغط داخل مجلد الموقع. إن كان جذر الموقع هو المجلد الرئيسي، فملف `.htaccess` في الجذر يوجّه كل الطلبات إلى `public/`.
+3. انسخ `.env.example` إلى `.env` واضبط:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://your-subdomain.example.com
+APP_KEY=base64:...            # من جهازك: php artisan key:generate --show
+
+DB_HOST=sqlXXX.byetcluster.com
+DB_DATABASE=if0_xxxxx_rosookh
+DB_USERNAME=if0_xxxxx
+DB_PASSWORD=...
+SESSION_TABLE=app_sessions
+
+# مفتاح عشوائي 32 حرفاً على الأقل، لمرة واحدة
+INSTALL_TOKEN=ضع-هنا-مفتاحاً-عشوائياً-طويلاً-32
+```
+
+4. افتح `https://نطاقك/install?token=المفتاح` واضغط «ابدأ التركيب». الخطوات تمشي وحدها: الجداول ← الأدوار والسور ← استيراد الآيات من Quran.com ← روابط الصوت ← الحكايات ← الكاش. الاستيراد يحتاج إنترنت صادراً إلى `api.quran.com`، وقد يستغرق دقيقتين.
+5. بعد رسالة الاكتمال: **احذف `INSTALL_TOKEN` من `.env`** (الصفحة تُقفل تلقائياً وتصبح 404 بعد إنشاء `storage/app/installed.lock`).
+6. أنشئ حسابك من الموقع، ثم ارفع صلاحيته إلى `admin` عبر phpMyAdmin:
+
+```sql
+UPDATE users SET type = 'admin' WHERE email = 'your@email.com';
+```
+
+**لو كان استيراد الآيات محجوباً:** جهّز القاعدة محلياً (`php artisan migrate --seed` و`quran:import-kids-content --force`)، ثم `bash scripts/backup-db.sh` واستورد نسخة `.sql.gz` عبر phpMyAdmin بدل خطوة الاستيراد.
 
 **البريد:** التطبيق يتطلب تحقق بريد للتسجيل. استخدم SMTP مجانياً مثل Brevo (300 رسالة يومياً) في `MAIL_*`؛ إن حجب المزوّد المنفذ 587 لن يعمل التسجيل، وهنا لا بديل عن استضافة مدفوعة أو Oracle.
 
-**التحديثات لاحقاً:** ارفع فقط الملفات المتغيرة بـFTP (أو الحزمة كاملة) — لا `git pull` على استضافة بلا طرفية.
+**التحديثات لاحقاً:** ارفع فقط الملفات المتغيرة بـFTP (أو الحزمة كاملة) — لا `git pull` على استضافة بلا طرفية، ولا ترفع `.env` أو `storage/app/installed.lock` من جديد.
 
 ### 5.3 الوسط: HelioHost
 
