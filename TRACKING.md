@@ -29,7 +29,7 @@
 | recitations | 4 | |
 | audio_files | 24,944 | روابط تلاوة |
 | surah_stories | 38 | **جزء عمّ كامل (78–114)** |
-| ayah_tafsirs | 6,283 | تفسير أطفال |
+| ayah_tafsirs | 6,807 | تفسير أطفال (Juz Amma كامل: 564 آية + 7 من الفاتحة) |
 | roles | 4 | |
 | permissions | 20 | |
 
@@ -69,7 +69,12 @@
 - مستخدم واحد (الأدمن) + حذف 35 صف `app_sessions`.
 - 2FA (email) مفعّلة للأدمن؛ TOTP (QR) بانتظار الإكمال.
 
-### 3.7 تشخيص Byet DB (3fdd71e)
+### 3.7 تفسير الأطفال — Juz Amma (a2e4663)
+- أضيف 524 تفسير جديد (batch 1–4) → **6,807** إجمالي.
+- تغطية كاملة: كل آيات جزء عمّ (37 سورة، 564 آية) + 7 من الفاتحة.
+- استيراد على السيرفر: 524 حُفظ، 47 تُخطّي (موجود).
+
+### 3.8 تشخيص Byet DB (3fdd71e)
 - إضافة actions `dbhosts` و `pwinfo` إلى `_diag.php`.
 - تشخيص: عقدة SQL `192.168.0.194` غير قابلة للوصول (عطل Byet) — تعافت لاحقاً.
 
@@ -78,6 +83,10 @@
 ## 4. Commits (master)
 
 ```
+a2e4663 content(kids-tafsir): add Juz Amma batch 4 — surahs 93-102, 104, 109, 111 (117 ayahs)
+59739e3 content(kids-tafsir): add Juz Amma batch 3 — surahs 88-92 (112 ayahs)
+f8f78a8 content(kids-tafsir): add Juz Amma batch 2 — surahs 83-87 (119 ayahs)
+5562e5d content(kids-tafsir): add Juz Amma batch 1 — surahs 78-82 (176 ayahs)
 3fdd71e chore(deploy): add dbhosts and pwinfo diagnostic actions
 ccba145 Show Arabic error pages for expired forms and database outages
 574bb5d Narrate every story and explain an expired form
