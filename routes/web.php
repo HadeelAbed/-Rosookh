@@ -34,6 +34,7 @@ use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\Parent\ChildController as ParentChildController;
 use App\Http\Controllers\Parent\DashboardController as ParentDashboardController;
 use App\Http\Controllers\Parent\RecordingSheetController;
+use App\Http\Controllers\StorageFileController;
 use App\Models\AudioFile;
 use App\Models\Ayah;
 use App\Models\Encouragement;
@@ -58,6 +59,14 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 })->name('home');
+
+/*
+ * بديل storage:link على الاستضافات التي تمنع symlink.
+ * الروابط التي يولّدها Storage::url() تبقى /storage/... وتُخدَم من هنا.
+ */
+Route::get('storage/{path}', StorageFileController::class)
+    ->where('path', '.*')
+    ->name('storage.file');
 
 Route::view('privacy', 'legal.privacy')->name('legal.privacy');
 Route::view('terms', 'legal.terms')->name('legal.terms');
