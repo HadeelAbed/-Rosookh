@@ -63,7 +63,7 @@
             لم يُفقد شيء من بياناتك — أعد تحميل الصفحة ثم أرسل النموذج من جديد.
         </p>
         <div class="actions">
-            <a class="primary" href="{{ url()->previous() !== url()->current() ? url()->previous() : url('/') }}">رجوع وإعادة المحاولة</a>
+            <a class="primary" href="{{ url('/login') }}">رجوع وتسجيل الدخول</a>
             <a class="secondary" href="{{ url('/') }}">الصفحة الرئيسية</a>
         </div>
     </div>

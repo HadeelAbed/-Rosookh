@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>الموقع قيد المعالجة — رُسوخ</title>
+    <style>
+        :root { color-scheme: light; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 1.5rem;
+            background: #f6f4ee;
+            color: #1f2a24;
+            font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+            line-height: 1.8;
+        }
+        .card {
+            width: 100%;
+            max-width: 34rem;
+            background: #fff;
+            border: 1px solid #e5e0d3;
+            border-radius: 1rem;
+            padding: 2rem 1.75rem;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(31, 42, 36, .06);
+        }
+        .badge {
+            display: inline-block;
+            margin-bottom: .75rem;
+            padding: .25rem .75rem;
+            border-radius: 999px;
+            background: #fdf3e7;
+            color: #96652a;
+            font-size: .8rem;
+            font-weight: 600;
+        }
+        h1 { margin: 0 0 .5rem; font-size: 1.35rem; }
+        p { margin: 0 0 1.25rem; color: #55605a; font-size: .95rem; }
+        .actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
+        a {
+            display: inline-block;
+            padding: .65rem 1.25rem;
+            border-radius: .7rem;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: .95rem;
+            background: #1f6f4a;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <span class="badge">خطأ مؤقت</span>
+        <h1>تعذّر تحميل الصفحة الآن</h1>
+        <p>
+            حدث انقطاع مؤقت في الاتصال بقاعدة البيانات، ولم يُفقد شيء من حسابك أو من تقدّمك.
+            نعمل على إعادة الخدمة، ويمكنك المحاولة بعد قليل.
+        </p>
+        <div class="actions">
+            <a href="{{ url('/') }}">إعادة المحاولة</a>
+        </div>
+    </div>
+</body>
+</html>
