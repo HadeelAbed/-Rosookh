@@ -125,11 +125,12 @@ class ProductionCheck extends Command
                 $pending === [] ? 'كل الهجرات منفّذة' : count($pending).' هجرة غير منفّذة — نفّذ php artisan migrate --force'
             );
 
-            $sessions = config('session.driver') === 'database' && ! $this->hasTable('sessions');
+            $sessionTable = (string) config('session.table', 'sessions');
+            $sessions = config('session.driver') === 'database' && ! $this->hasTable($sessionTable);
             $this->status(
                 $sessions ? 'fail' : 'ok',
                 'جدول الجلسات',
-                $sessions ? 'مفقود مع SESSION_DRIVER=database' : 'موجود/غير مطلوب'
+                $sessions ? "مفقود مع SESSION_DRIVER=database ({$sessionTable})" : "{$sessionTable} موجود/غير مطلوب"
             );
         } catch (Throwable $error) {
             $this->markFail('الهجرات', 'تعذّر قراءة حالة الهجرات: '.mb_substr($error->getMessage(), 0, 120));

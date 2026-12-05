@@ -1,0 +1,57 @@
+user nginx;
+worker_processes auto;
+error_log /dev/stderr warn;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    access_log /dev/stdout;
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    client_max_body_size 25M;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript application/wasm image/svg+xml;
+
+    server {
+        listen __PORT__;
+        server_name _;
+
+        root /var/www/html/public;
+        index index.php;
+        charset utf-8;
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+        }
+
+        # الأصوات والصور يخدمها Nginx مباشرة بلا PHP
+        location ~* \.(?:css|js|mjs|jpg|jpeg|png|gif|webp|svg|ico|woff2?|ttf|mp3|wav|m4a|ogg|onnx)$ {
+            expires 30d;
+            access_log off;
+            add_header Cache-Control "public, immutable";
+            try_files $uri =404;
+        }
+
+        location ~ \.php$ {
+            include /etc/nginx/fastcgi_params;
+            fastcgi_pass 127.0.0.1:9000;
+            fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+            fastcgi_param DOCUMENT_ROOT $realpath_root;
+            fastcgi_read_timeout 120s;
+            fastcgi_hide_header X-Powered-By;
+        }
+
+        location ~ /\.(?!well-known).* {
+            deny all;
+        }
+    }
+}

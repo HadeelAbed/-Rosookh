@@ -1,0 +1,84 @@
+# نشر رُسوخ على Render: اربط المستودع ثم ارفع هذا الملف (Blueprint)، أو أنشئ Web Service من نوع Docker.
+#
+# مهم: خطة starter مدفوعة (~7$ شهرياً) لأن القرص الدائم (disk) غير متاح في الخطة المجانية.
+# بدونه تختفي التسجيلات وقاعدة SQLite مع كل إعادة نشر.
+#
+# بعد أول نشر:
+#   1. اضبط MAIL_* في لوحة Render (Secrets).
+#   2. اجعل SEED_DATABASE=true مرة واحدة، أعِد النشر، ثم أرجعه false.
+
+services:
+  - type: web
+    name: rosookh
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: "رُسوخ"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_TIMEZONE
+        value: Asia/Riyadh
+      - key: APP_LOCALE
+        value: ar
+      - key: APP_FALLBACK_LOCALE
+        value: ar
+      - key: APP_FAKER_LOCALE
+        value: ar_SA
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+
+      # يملؤه entrypoint من RENDER_EXTERNAL_URL، ويمكن تثبيته يدوياً على الدومين الخاص
+      # - key: APP_URL
+      #   sync: false
+
+      # قاعدة البيانات: SQLite على القرص الدائم (بلا خدمة خارجية ولا تكلفة إضافية)
+      - key: DB_CONNECTION
+        value: sqlite
+      - key: SESSION_DRIVER
+        value: database
+      # جدول الجلسات في هذا التطبيق اسمه app_sessions وليس sessions
+      - key: SESSION_TABLE
+        value: app_sessions
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: "رُسوخ"
+      - key: FEEDBACK_NOTIFY_EMAIL
+        sync: false
+
+      # أول نشر فقط: true ثم false
+      - key: SEED_DATABASE
+        value: "false"
+      - key: RUN_MIGRATIONS
+        value: "true"
+
+    disk:
+      name: rosookh-data
+      mountPath: /var/lib/rosookh
+      sizeGB: 1

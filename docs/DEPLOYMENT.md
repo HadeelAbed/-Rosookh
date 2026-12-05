@@ -100,7 +100,8 @@ composer install --no-dev --prefer-dist --optimize-autoloader
 
 # 5. قاعدة البيانات
 php artisan migrate --force
-php artisan db:seed --force        # أول مرة فقط: الأدوار والسور والتلاوات وحكايات السور
+php artisan db:seed --force        # أول مرة فقط: الأدوار والسور والآيات والتلاوات
+php artisan quran:import-kids-content --force   # أول مرة: حكايات السور وتفسير الأطفال (قابل للتكرار)
 
 # 6. التخزين والصلاحيات
 php artisan storage:link
@@ -168,7 +169,74 @@ php artisan optimize:clear && php artisan config:cache && php artisan view:cache
 
 ---
 
-## 5) التطوير اليومي دون المساس بالموقع
+## 5) بديل: Render + Docker (نشر تلقائي مع كل Push)
+
+نعم، Laravel يعمل على Render داخل Docker، و"ارفع على Git فينشر" هو الوضع الافتراضي (`autoDeploy`). جهّزت لك الملفات، لكن افهم القيد الأساسي أولاً:
+
+> **ريندر لا يوفّر MySQL مُداراً، والخطة المجانية بلا قرص دائم.** التطبيق يحفظ تسجيلات الحكايات و`generated-narration.json` على القرص؛ بدون قرص دائم تختفي مع كل إعادة نشر. الحل الافتراضي هنا: **قرص 1 غيغا + SQLite** على خطة `starter` (~7$ شهرياً). الخطة المجانية تصلح للتجربة فقط (تنام بعد خمول وتفقد الملفات).
+
+### الملفات المضافة
+
+| الملف | الوظيفة |
+|---|---|
+| `Dockerfile` | ثلاث مراحل: بناء أصول Vite بـNode ← تبعيات Composer ← صورة PHP-FPM + Nginx |
+| `docker/entrypoint.sh` | يربط القرص الدائم، يولّد `APP_KEY` ويحفظه، ينشئ قاعدة SQLite، ينفّذ الهجرات والكاش |
+| `docker/nginx.conf.template` | Nginx على منفذ Render، وخدمة الأصوات والصور مباشرة |
+| `render.yaml` | تعريف الخدمة والقرص والمتغيرات — يكفي ربط المستودع |
+| `docker-compose.prod.yml` | تجربة نفس الصورة محلياً قبل النشر |
+| `.github/workflows/tests.yml` | اختبارات تلقائية على كل Push و Pull Request |
+
+### الخطوات
+
+1. ارفع هذا التحديث إلى `master`.
+2. في Render: **New → Blueprint** واختر المستودع (سيقرأ `render.yaml`).
+3. انتظر أول بناء. Health check على `/up`.
+4. من **Environment** اضبط بريد SMTP فقط: `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, و`FEEDBACK_NOTIFY_EMAIL` (الأسرار تُدخل في لوحة Render، لا في Git).
+5. أول نشر: اجعل `SEED_DATABASE=true`، أعد النشر لإنشاء الأدوار والسور والتلاوات ثم استيراد الحكايات تلقائياً، وبعد نجاحه أرجعها `false`.
+6. أنشئ حسابك، ثم ارفع صلاحيته إلى `admin` (انظر 3.3) وفعّل المصادقة الثنائية.
+7. أضف دومينك المخصص من **Settings → Custom Domain**؛ Render يضبط HTTPS تلقائياً. بعد ربط الدومين اضبط `APP_URL` في المتغيرات (وإلا استُخدم `RENDER_EXTERNAL_URL`).
+
+بعد ذلك: **كل `git push` إلى `master` = نشر تلقائي.**
+
+### ما يحدث للبيانات
+
+| البيانات | المكان | تبقى بعد النشر؟ |
+|---|---|---|
+| قاعدة البيانات (SQLite) | `/var/lib/rosookh/database/database.sqlite` | نعم |
+| تسجيلات الحكايات | `/var/lib/rosookh/audio-stories` | نعم |
+| `generated-narration.json` | `/var/lib/rosookh/storage-app` | نعم |
+| `APP_KEY` | `/var/lib/rosookh/app.key` | نعم (تغيّره يفصل الجميع ويُفسد أسرار 2FA) |
+| الكاش والسجلات | داخل الحاوية | لا (تُبنى عند كل تشغيل) |
+
+### التبديل إلى MySQL خارجي
+
+التطبيق لا يعتمد على ميزات MySQL خاصة، لكن إن أردت MySQL (Aiven / Railway / استضافتك):
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=...
+DB_PORT=3306
+DB_DATABASE=...
+DB_USERNAME=...
+DB_PASSWORD=...
+SESSION_TABLE=app_sessions
+```
+
+ثم أعد النشر. **لا تغيّر `SESSION_TABLE`** عن `app_sessions`؛ جدول `sessions` مستخدم لجلسات الحفظ والتسميع في التطبيق نفسه.
+
+### قيود يجب معرفتها
+
+- **نسخة واحدة فقط:** القرص لا يُشارك بين النسخ، فلا ترفع عدد الـInstances. للتوسّع لاحقاً: قاعدة مُدارة + تخزين كائنات (R2/S3) للأصوات.
+- **إعادة النشر تقطع الاتصال لثوانٍ**؛ جدولة النشر خارج أوقات الذروة.
+- **الرجوع:** Render → Deploys → Rollback، أو `git revert` ثم Push.
+- **الاختبارات في CI لا تمنع النشر تلقائياً** إلا إذا فعّلت حماية الفرع (Branch protection → Require status checks) قبل الدمج.
+- **قبل أول نشر:** جرّب الصورة محلياً إن كان Docker مثبّتاً:
+  ```bash
+  docker compose -f docker-compose.prod.yml up --build
+  # http://localhost:8080
+  ```
+
+## 6) التطوير اليومي دون المساس بالموقع
 
 ```bash
 # فرع لكل ميزة، لا تعمل على master مباشرة
@@ -200,7 +268,7 @@ git push -u origin feature/story-audio
 
 ---
 
-## 6) النسخ الاحتياطي والاسترجاع
+## 7) النسخ الاحتياطي والاسترجاع
 
 ```bash
 # نسخة يدوية
@@ -220,7 +288,7 @@ gunzip < storage/backups/rosookh-20261205-030000.sql.gz | mysql -u USER -p DB_NA
 
 ---
 
-## 7) قائمة تحقق قبل الإعلان
+## 8) قائمة تحقق قبل الإعلان
 
 - [ ] `php artisan rosookh:production-check` بلا أخطاء حمراء.
 - [ ] `APP_ENV=production` و`APP_DEBUG=false`.
@@ -236,7 +304,7 @@ gunzip < storage/backups/rosookh-20261205-030000.sql.gz | mysql -u USER -p DB_NA
 
 ---
 
-## 8) أعطال شائعة
+## 9) أعطال شائعة
 
 | العَرَض | السبب المحتمل | الحل |
 |---|---|---|
