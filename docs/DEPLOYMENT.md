@@ -273,7 +273,22 @@ UPDATE users SET type = 'admin' WHERE email = 'your@email.com';
 
 **لو كان استيراد الآيات محجوباً:** جهّز القاعدة محلياً (`php artisan migrate --seed` و`quran:import-kids-content --force`)، ثم `bash scripts/backup-db.sh` واستورد نسخة `.sql.gz` عبر phpMyAdmin بدل خطوة الاستيراد.
 
-**البريد:** التطبيق يتطلب تحقق بريد للتسجيل. استخدم SMTP مجانياً مثل Brevo (300 رسالة يومياً) في `MAIL_*`؛ إن حجب المزوّد المنفذ 587 لن يعمل التسجيل، وهنا لا بديل عن استضافة مدفوعة أو Oracle.
+**البريد (Brevo مجاناً، 300 رسالة يومياً):** التطبيق يتطلب تحقق بريد للتسجيل. من Brevo ← SMTP & API ← تبويب SMTP خذ القيم:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_ENCRYPTION=tls
+MAIL_USERNAME=          # قيمة Login من صفحة SMTP (غالباً xxxxx@smtp-brevo.com) وليست بريد حسابك
+MAIL_PASSWORD=          # SMTP Key يبدأ بـ xsmtpsib-
+MAIL_FROM_ADDRESS="your-address@gmail.com"   # يجب أن يكون موثّقاً في Senders & Domains
+MAIL_FROM_NAME="رُسوخ"
+```
+
+- إن رفض Brevo الدخول (`535 5.7.8 Authentication failed`) فالسبب الأشهر أن `MAIL_USERNAME` بريد الحساب بدل قيمة Login.
+- إن حجب المزوّد المنفذ 587 جرّب `MAIL_PORT=2525` أو `465` مع `MAIL_ENCRYPTION=ssl`.
+- لا تعدّل `MAIL_*` من لوحة الإدارة؛ هذه القيم في `.env` فقط.
 
 **تحديث الموقع لاحقاً (بلا SSH):**
 

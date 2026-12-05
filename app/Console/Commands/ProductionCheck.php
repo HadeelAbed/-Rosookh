@@ -210,6 +210,13 @@ class ProductionCheck extends Command
 
         $this->checkAssets();
 
+        $mailer = (string) config('mail.default');
+        $smtp = (array) config('mail.mailers.smtp', []);
+
+        if ($mailer === 'log' || blank($smtp['password'] ?? null)) {
+            $this->status('warn', 'البريد', 'MAIL غير مضبوط — لن يصل تحقق التسجيل (استخدم Brevo)');
+        }
+
         $installToken = (string) config('install.token');
 
         if ($installToken !== '') {
