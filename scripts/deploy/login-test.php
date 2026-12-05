@@ -123,6 +123,11 @@ if ($login['status'] !== 302) {
 $admin = request($base.'/admin', $cookies);
 echo "لوحة الإدارة: HTTP {$admin['status']}".($admin['location'] !== '' ? ' → '.$admin['location'] : '')."\n";
 
+foreach (['/admin/security', '/admin/system', '/admin/users', '/admin/surahs', '/admin/reports'] as $path) {
+    $page = request($base.$path, $cookies);
+    echo str_pad($path, 18)." HTTP {$page['status']}".($page['location'] !== '' ? ' → '.$page['location'] : '')." len=".strlen($page['body'])."\n";
+}
+
 if (str_contains($admin['body'], 'تسجيل الدخول') && $admin['status'] === 200) {
     fwrite(STDERR, "✗ عاد إلى صفحة الدخول — الجلسة لم تُحفظ\n");
     exit(1);
