@@ -189,28 +189,41 @@
                                     }
 
                                     function play(indexToPlay) {
+                                        const source = scenes[indexToPlay] && scenes[indexToPlay].audio;
+
                                         stop();
                                         index = indexToPlay;
-                                        render();
 
-                                        const source = scenes[index] && scenes[index].audio;
-                                        if (!source) {
-                                            setPlaying(false);
-
-                                            return;
+                                        // إنشاء الصوت والتشغيل أولاً (قبل أي تعديل DOM) —
+                                        // ضروري لعمل الصوت على المتصفحات المحمولة (iOS/Android)
+                                        // التي تتطلب تشغيلاً متزامناً ضمن إيماءة المستخدم.
+                                        if (source) {
+                                            audio = new Audio(source);
+                                            audio.setAttribute('playsinline', '');
+                                            audio.setAttribute('webkit-playsinline', '');
+                                            audio.preload = 'auto';
+                                            audio.addEventListener('ended', () => {
+                                                if (index < scenes.length - 1) {
+                                                    play(index + 1);
+                                                } else {
+                                                    stop();
+                                                }
+                                            });
+                                            audio.addEventListener('error', (e) => {
+                                                console.error('audio error', e);
+                                                stop();
+                                            });
+                                            const p = audio.play();
+                                            if (p && typeof p.catch === 'function') {
+                                                p.catch((err) => {
+                                                    console.error('audio play() rejected:', err);
+                                                    setPlaying(false);
+                                                });
+                                            }
                                         }
 
-                                        audio = new Audio(source);
-                                        setPlaying(true);
-                                        audio.addEventListener('ended', () => {
-                                            if (index < scenes.length - 1) {
-                                                play(index + 1);
-                                            } else {
-                                                stop();
-                                            }
-                                        });
-                                        audio.addEventListener('error', stop);
-                                        audio.play().catch(() => setPlaying(false));
+                                        render();
+                                        setPlaying(!!source);
                                     }
 
                                     toggle.addEventListener('click', () => {
