@@ -61,6 +61,8 @@ cp .env.example .env
 ## النشر على سيرفر
 
 - الدليل الكامل: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+- سيرفر مجاني (Oracle/VPS): `docker compose -f docker-compose.server.yml up -d --build`
+- استضافة بلا SSH (Byet): `php scripts/build-release.php`
 - نشر/تحديث آمن: `bash scripts/deploy.sh`
 - نسخة احتياطية لقاعدة البيانات: `bash scripts/backup-db.sh`
 - فحص الجاهزية قبل الإعلان: `php artisan rosookh:production-check`

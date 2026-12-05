@@ -169,7 +169,107 @@ php artisan optimize:clear && php artisan config:cache && php artisan view:cache
 
 ---
 
-## 5) بديل: Render + Docker (نشر تلقائي مع كل Push)
+## 5) الاستضافة المجانية تماماً (بلا أي دفع)
+
+الاستضافة المجانية التي تشغّل Laravel فعلاً ليست كثيرة. هذه الخيارات الحقيقية مرتبة من الأفضل للأسوأ، والاختيار بينها يعتمد على شيئين: هل تقبل بطاقة للتحقق؟ وهل تحتاج بريداً يعمل؟
+
+| الخيار | مساحة | MySQL | طرفية/SSH | بريد | الملاحظة |
+|---|---|---|---|---|---|
+| **Oracle Cloud Always Free** | 200GB | نعم (داخل Docker) | نعم (root) | عبر SMTP خارجي | الأفضل لموقع حقيقي. بطاقة للتحقق فقط، بلا خصم |
+| **HelioHost (Johnny)** | 1GB | نعم | لا (لكن Plesk Cron ينفّذ artisan) | نعم | تسجيل محدود يومياً، موارد متواضعة |
+| **Byet / InfinityFree** | 5GB | نعم | لا | لا في Byet | الأسهل بلا بطاقة، لكن رفع يدوي وبلا بريد |
+
+### 5.1 الأفضل: Oracle Cloud Always Free
+
+يعطيك سيرفر ARM دائماً مجاناً (4 أنوية، 24GB ذاكرة، 200GB قرص) — يكفي الموقع لسنوات. يحتاج بطاقة للتحقق من الهوية فقط (بلا أي خصم)، وقد لا تتوفر سعة ARM في بعض المناطق أوقات الذروة.
+
+```bash
+# 1) على السيرفر بعد الدخول بـSSH
+sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
+sudo systemctl enable --now docker
+
+# 2) الكود
+sudo git clone https://github.com/HadeelAbed/-Rosookh.git /srv/rosookh
+cd /srv/rosookh
+
+# 3) إعدادات السيرفر
+cp .env.example .env.server
+nano .env.server
+```
+
+اضبط في `.env.server`:
+
+```dotenv
+DOMAIN=rosookh.example.com
+DB_DATABASE=rosookh
+DB_USERNAME=rosookh
+DB_PASSWORD=كلمة-مرور-قوية
+DB_ROOT_PASSWORD=كلمة-مرور-أقوى
+SEED_DATABASE=false
+```
+
+```bash
+# 4) التشغيل (يبني الصورة ويجلب شهادة SSL تلقائياً)
+sudo docker compose -f docker-compose.server.yml up -d --build
+
+# 5) أول مرة فقط: إنشاء الجداول والبيانات
+sudo sed -i 's/^SEED_DATABASE=.*/SEED_DATABASE=true/' .env.server
+sudo docker compose -f docker-compose.server.yml up -d
+# بعد نجاح الاستيراد أرجعه false ثم: docker compose -f docker-compose.server.yml up -d
+
+# 6) نسخة احتياطية
+sudo docker compose -f docker-compose.server.yml exec -T mysql \
+  sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' | gzip > backup-$(date +%F).sql.gz
+```
+
+**لا تنسَ:**
+- افتح المنفذين 80 و443 في Security List/Firewall في لوحة Oracle **وأيضاً** داخل السيرفر:
+  `sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT` (وكذلك 443)، أو استخدم `ufw`.
+- وجّه سجل DNS من نوع `A` للدومين إلى IP العام للسيرفر قبل التشغيل، حتى ينجح Caddy في إصدار الشهادة.
+- `APP_KEY` يُولَّد ويُحفظ في الحجم الدائم تلقائياً — لا تضبطه يدوياً.
+
+### 5.2 بلا بطاقة: Byet / InfinityFree
+
+هذه الاستضافة تعطيك PHP 8.3 وMySQL 8 و5GB، لكن **بلا SSH** وحد رفع 10MB وسقف 50 ألف زيارة يومياً، وفي Byet **لا بريد** في الخطة المجانية.
+
+**محلياً:**
+
+```bash
+# 1) جهّز قاعدة البيانات كاملة (يحتاج تشغيل MySQL في XAMPP)
+php artisan migrate:fresh --seed
+php artisan quran:import-kids-content --force
+
+# 2) صدّر نسخة SQL（phpMyAdmin يستوردها مباشرة）
+bash scripts/backup-db.sh
+# النسخة في storage/backups/*.sql.gz
+
+# 3) ابنِ حزمة الرفع (كود + vendor + public/build)
+php scripts/build-release.php
+```
+
+**على الاستضافة:**
+
+1. أنشئ قاعدة MySQL من اللوحة، وارفع الحزمة بـ**FTP** (مدير الملفات محدود بـ10MB) ثم فُكّ الضغط داخل مجلد الموقع. إن كان جذر الموقع هو المجلد الرئيسي، فملف `.htaccess` في الجذر يوجّه كل الطلبات إلى `public/`.
+2. استورد نسخة SQL من phpMyAdmin.
+3. انسخ `.env.example` إلى `.env` واضبط: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, `APP_KEY` (من جهازك: `php artisan key:generate --show`), وبيانات القاعدة، و`SESSION_TABLE=app_sessions`.
+4. صلاحيات `storage` و`bootstrap/cache` إلى 755.
+5. **لا تحاول تشغيل artisan — لا توجد طرفية.** أي تغيير في القاعدة عبر phpMyAdmin.
+
+**البريد:** التطبيق يتطلب تحقق بريد للتسجيل. استخدم SMTP مجانياً مثل Brevo (300 رسالة يومياً) في `MAIL_*`؛ إن حجب المزوّد المنفذ 587 لن يعمل التسجيل، وهنا لا بديل عن استضافة مدفوعة أو Oracle.
+
+**التحديثات لاحقاً:** ارفع فقط الملفات المتغيرة بـFTP (أو الحزمة كاملة) — لا `git pull` على استضافة بلا طرفية.
+
+### 5.3 الوسط: HelioHost
+
+1GB فقط، لكن فيها Plesk وبريد وMySQL وPHP 8. لا SSH، لكن **Plesk → Scheduled Tasks** ينفّذ أوامر PHP، فيمكنك جدولة:
+
+```bash
+/usr/local/bin/php /home/USER/public_html/artisan migrate --force
+```
+
+بعدها أوقف المهمة. التسجيل مجاني لكن يُفتح في أوقات محددة ويمتلئ بسرعة.
+
+## 6) بديل: Render + Docker (نشر تلقائي مع كل Push)
 
 نعم، Laravel يعمل على Render داخل Docker، و"ارفع على Git فينشر" هو الوضع الافتراضي (`autoDeploy`). جهّزت لك الملفات، لكن افهم القيد الأساسي أولاً:
 
@@ -236,7 +336,7 @@ SESSION_TABLE=app_sessions
   # http://localhost:8080
   ```
 
-## 6) التطوير اليومي دون المساس بالموقع
+## 7) التطوير اليومي دون المساس بالموقع
 
 ```bash
 # فرع لكل ميزة، لا تعمل على master مباشرة
@@ -268,7 +368,7 @@ git push -u origin feature/story-audio
 
 ---
 
-## 7) النسخ الاحتياطي والاسترجاع
+## 8) النسخ الاحتياطي والاسترجاع
 
 ```bash
 # نسخة يدوية
@@ -288,7 +388,7 @@ gunzip < storage/backups/rosookh-20261205-030000.sql.gz | mysql -u USER -p DB_NA
 
 ---
 
-## 8) قائمة تحقق قبل الإعلان
+## 9) قائمة تحقق قبل الإعلان
 
 - [ ] `php artisan rosookh:production-check` بلا أخطاء حمراء.
 - [ ] `APP_ENV=production` و`APP_DEBUG=false`.
@@ -304,7 +404,7 @@ gunzip < storage/backups/rosookh-20261205-030000.sql.gz | mysql -u USER -p DB_NA
 
 ---
 
-## 9) أعطال شائعة
+## 10) أعطال شائعة
 
 | العَرَض | السبب المحتمل | الحل |
 |---|---|---|

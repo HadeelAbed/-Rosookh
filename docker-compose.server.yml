@@ -1,0 +1,82 @@
+# تشغيل رُسوخ على سيرفر مجاني (Oracle Cloud Always Free أو أي VPS):
+#
+#   1) cp .env.example .env.server   ثم اضبط DOMAIN و DB_PASSWORD و DB_ROOT_PASSWORD
+#   2) docker compose -f docker-compose.server.yml up -d --build
+#   3) أول مرة فقط: SEED_DATABASE=true ثم أعده false
+#
+# Caddy يجلب شهادة SSL تلقائياً بمجرد توجيه الدومين إلى عنوان السيرفر.
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      APP_NAME: "رُسوخ"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://${DOMAIN:?اضبط DOMAIN في .env.server}
+      APP_TIMEZONE: Asia/Riyadh
+      APP_LOCALE: ar
+      APP_FALLBACK_LOCALE: ar
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:-rosookh}
+      DB_USERNAME: ${DB_USERNAME:-rosookh}
+      DB_PASSWORD: ${DB_PASSWORD:?اضبط DB_PASSWORD في .env.server}
+
+      SESSION_DRIVER: database
+      SESSION_TABLE: app_sessions
+      SESSION_SECURE_COOKIE: "true"
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+
+      RUN_MIGRATIONS: "true"
+      SEED_DATABASE: ${SEED_DATABASE:-false}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - app-data:/var/lib/rosookh
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-rosookh}
+      MYSQL_USER: ${DB_USERNAME:-rosookh}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?اضبط DB_PASSWORD في .env.server}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?اضبط DB_ROOT_PASSWORD في .env.server}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?اضبط DOMAIN في .env.server}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  app-data:
+  mysql-data:
+  caddy-data:
+  caddy-config:
