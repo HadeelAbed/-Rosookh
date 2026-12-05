@@ -19,7 +19,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Env;
 
 $token = '__DEPLOY_TOKEN__';
-$root = __DIR__;
+
+// يعمل الملف في جذر الموقع أو داخل public/
+$root = is_file(__DIR__.'/vendor/autoload.php') ? __DIR__ : dirname(__DIR__);
 
 if (strlen($token) < 32 || ! hash_equals($token, (string) ($_GET['t'] ?? ''))) {
     http_response_code(404);
@@ -119,7 +121,8 @@ if ($action === 'cli') {
         'recitations' => ['db:seed', ['--class' => RecitationSeeder::class, '--force' => true]],
         'ayahs' => ['db:seed', ['--class' => AyahSeeder::class, '--force' => true]],
         'audio' => ['db:seed', ['--class' => AudioFileSeeder::class, '--force' => true]],
-        'stories' => ['quran:import-kids-content', ['--force' => true]],
+        'stories' => ['quran:import-kids-content', []],
+        'stories-force' => ['quran:import-kids-content', ['--force' => true]],
         'link' => ['storage:link', []],
         'config' => ['config:cache', []],
         'views' => ['view:cache', []],
@@ -242,6 +245,25 @@ if ($action === 'clean') {
 
     echo 'remaining users: '.$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn()."\n";
     echo 'admin id: '.$adminId."\n";
+    exit;
+}
+
+if ($action === 'sessionclear') {
+    $env = (string) file_get_contents($root.'/.env');
+    preg_match('/^DB_HOST=(.*)$/m', $env, $h);
+    preg_match('/^DB_DATABASE=(.*)$/m', $env, $d);
+    preg_match('/^DB_USERNAME=(.*)$/m', $env, $u);
+    preg_match('/^DB_PASSWORD=(.*)$/m', $env, $p);
+
+    $pdo = new PDO(
+        'mysql:host='.trim($h[1]).';dbname='.trim($d[1]).';charset=utf8mb4',
+        trim($u[1]),
+        trim($p[1]),
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+    );
+
+    $deleted = $pdo->exec('DELETE FROM app_sessions');
+    echo "app_sessions deleted: $deleted\n";
     exit;
 }
 
