@@ -1,6 +1,5 @@
 /node_modules
 /vendor
-/public/build
 /public/hot
 /public/storage
 /storage/*.key
@@ -21,3 +20,4 @@
 /.phpunit.result.cache
 /.DS_Store
 Thumbs.db
+/storage/backups

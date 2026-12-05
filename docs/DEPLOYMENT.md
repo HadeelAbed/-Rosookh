@@ -1,0 +1,249 @@
+# النشر والتطوير الآمن | رُسوخ
+
+هذا الدليل يجيب على سؤال واحد: **كيف أرفع الموقع على سيرفر وأكمل التطوير محلياً دون أن يتأثر الموقع الحقيقي؟**
+
+القاعدة الذهبية: **الموقع الحقيقي لا يُعدَّل عليه مباشرة.** كل تعديل يبدأ محلياً، يُجرَّب، يُرفع إلى Git، ثم يُنشر بأمر واحد.
+
+---
+
+## 1) المتطلبات على السيرفر
+
+| المتطلب | القيمة |
+|---|---|
+| PHP | 8.2 أو أحدث |
+| إضافات PHP | `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `fileinfo`, `bcmath`, `curl` |
+| قاعدة البيانات | MySQL 8 أو MariaDB 10.6+ |
+| Composer | مثبّت على السيرفر (أو `composer.phar` في جذر المشروع) |
+| الويب | Apache مع `mod_rewrite` (أو Nginx بإعداد `public/` كجذر) |
+| SSL | شهادة HTTPS إلزامية، لأن `SESSION_SECURE_COOKIE=true` |
+| مساحة | ~1 غيغا (بما فيها الأصوات والنسخ الاحتياطية) |
+
+> **مهم:** جذر الموقع (DocumentRoot) يجب أن يكون مجلد `public/` لا جذر المشروع. ملف `.htaccess` في الجذر يحمي احتياطياً إذا حدث خطأ في الضبط، لكنه ليس بديلاً عن الضبط الصحيح.
+
+---
+
+## 2) الفصل بين البيئات
+
+| البيئة | مكانها | قاعدة البيانات | من يراها |
+|---|---|---|---|
+| التطوير | جهازك (XAMPP) | `rosookh` محلية | أنت فقط |
+| التجربة (اختياري) | `staging.your-domain.com` | قاعدة منفصلة | أنت وفريق المراجعة |
+| الإنتاج | `your-domain.com` | قاعدة الإنتاج | الزوار |
+
+**ثلاث قواعد لا تُخترق:**
+1. `.env` المحلي لا يحتوي أبداً بيانات اتصال قاعدة الإنتاج.
+2. لا تُشغّل `migrate` أو `db:seed` على الإنتاج من جهازك عبر اتصال بعيد.
+3. لا تُعدّل ملفات على السيرفر يدوياً؛ أي إصلاح عاجل يُكتب محلياً ويُرفع ككوميت.
+
+---
+
+## 3) أول نشر (مرة واحدة)
+
+### 3.1 محلياً قبل الرفع
+
+```bash
+git status                 # لازم يكون نظيف
+php artisan test           # كل الاختبارات ناجحة
+./vendor/bin/pint --test   # التنسيق نظيف
+npm run build              # يبني public/build
+```
+
+بعد `npm run build` أضف مجلد `public/build` إلى الكوميت — ملفات الواجهة متتبَّعة في Git عمداً، حتى ينشر الموقع بلا حاجة إلى Node على السيرفر. أداة الفحص تتأكد أن كل ملف في `manifest.json` موجود فعلاً.
+
+> `php artisan rosookh:production-check` **يفشل على جهازك عمداً** لأن `APP_ENV=local` و`APP_DEBUG=true`، ولا تعمل قاعدة MySQL المحلية أحياناً. هذا هو السلوك الصحيح: الأداة مصممة لتفحص سيرفر الإنتاج.
+
+### 3.2 على السيرفر
+
+```bash
+# 1. جلب الكود (Git أو رفع أرشيف)
+git clone https://github.com/HadeelAbed/-Rosookh.git .
+git checkout master
+
+# 2. ملف البيئة: من القالب وليس من .env المحلي
+cp .env.production .env
+nano .env
+```
+
+اضبط في `.env` على الأقل:
+
+```dotenv
+APP_NAME="رُسوخ"
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://your-domain.com
+
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=rosookh
+DB_USERNAME=rosookh_user
+DB_PASSWORD=كلمة-مرور-قوية
+
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.your-host.com
+MAIL_PORT=587
+MAIL_USERNAME=no-reply@your-domain.com
+MAIL_PASSWORD=كلمة-مرور-البريد
+MAIL_FROM_ADDRESS="no-reply@your-domain.com"
+FEEDBACK_NOTIFY_EMAIL=your@email.com
+
+SESSION_SECURE_COOKIE=true
+```
+
+ثم:
+
+```bash
+# 3. مفتاح التطبيق (مرة واحدة فقط لكل بيئة — لا تنسخه من جهازك)
+php artisan key:generate --force
+
+# 4. التبعيات
+composer install --no-dev --prefer-dist --optimize-autoloader
+
+# 5. قاعدة البيانات
+php artisan migrate --force
+php artisan db:seed --force        # أول مرة فقط: الأدوار والسور والتلاوات وحكايات السور
+
+# 6. التخزين والصلاحيات
+php artisan storage:link
+chmod -R ug+rwX storage bootstrap/cache
+chmod 640 .env
+
+# 7. التخزين المؤقت
+php artisan config:cache
+php artisan view:cache
+php artisan event:cache
+
+# 8. فحص الجاهزية
+php artisan rosookh:production-check
+```
+
+### 3.3 حساب الإدارة
+
+سجّل حساباً عادياً، ثم ارفع صلاحيته من قاعدة البيانات:
+
+```sql
+UPDATE users SET type = 'admin' WHERE email = 'your@email.com';
+```
+
+ثم من `/admin/security` فعّل المصادقة الثنائية (إلزامية للوحة الإدارة).
+**احذف `admin-password.txt` من جذر المشروع إن كان موجوداً — لا يجب أن يصل السيرفر.**
+
+---
+
+## 4) التحديثات بعد ذلك (كل مرة)
+
+```bash
+bash scripts/deploy.sh
+```
+
+ما يفعله السكربت بالترتيب:
+
+1. يتحقق من PHP و`.env`.
+2. **نسخة احتياطية لقاعدة البيانات** إلى `storage/backups/` (يحتفظ بآخر 14 يوماً).
+3. يفعّل وضع الصيانة (الزوار يرون صفحة «نعود بعد قليل»).
+4. `git pull --ff-only` للفرع `master`.
+5. `composer install --no-dev`.
+6. `php artisan migrate --force`.
+7. `storage:link` وتنظيف/إعادة بناء الكاش.
+8. ضبط الصلاحيات.
+9. `rosookh:production-check`.
+10. يعيد الموقع للعمل حتى لو فشل أي شيء (`artisan up`).
+
+خيارات:
+
+```bash
+BRANCH=main bash scripts/deploy.sh
+APP_DIR=/home/user/public_html bash scripts/deploy.sh
+PHP_BIN=/usr/bin/php8.3 COMPOSER_BIN=/usr/local/bin/composer bash scripts/deploy.sh
+```
+
+### بدون SSH (استضافة cPanel)
+
+نفّذ نفس الخطوات يدوياً من Terminal في cPanel، أو ارفع ملفات `app/`, `resources/`, `routes/`, `database/`, `public/build` فقط ثم:
+
+```bash
+composer install --no-dev --optimize-autoloader
+php artisan migrate --force
+php artisan optimize:clear && php artisan config:cache && php artisan view:cache
+```
+
+---
+
+## 5) التطوير اليومي دون المساس بالموقع
+
+```bash
+# فرع لكل ميزة، لا تعمل على master مباشرة
+git checkout -b feature/story-audio
+
+# جرّب محلياً
+php artisan test
+npm run dev
+
+# ارفع الفرع، راجعه، ثم ادمجه في master
+git push -u origin feature/story-audio
+```
+
+- **master = ما على الموقع.** لا تدفع إليه تجربة غير مكتملة.
+- **التجربة على staging** قبل الإنتاج إن توفر دومين فرعي: نفس خطوات النشر مع `.env` وقاعدة منفصلة.
+- **الرجوع السريع (rollback):** ضع وسم قبل كل نشر (`git tag -a v1.2 -m "..." && git push --tags`)، وعند الحاجة:
+  `git checkout v1.2 && bash scripts/deploy.sh` — والنسخة الاحتياطية للقاعدة موجودة.
+- **أنت تعمل على MySQL محلي متوقف حالياً:** شغّل MySQL من XAMPP قبل أي اختبار يدوي.
+
+### الملفات التي تُنتج على السيرفر
+
+| الملف/المجلد | ملاحظة |
+|---|---|
+| `public/audio/stories/*` | تسجيلات أولياء الأمور للحكايات. `git pull` لا يحذفها، لكن إذا وصل كوميت بنفس اسم الملف يرفض Git السحب — نزّل التسجيلات الجديدة قبل توليد أصوات محلياً، أو احفظ نسخة منها. |
+| `storage/app/generated-narration.json` | متتبَّع في Git: يحدد أي مشهد صوتُه آلي. لا تعدّله على السيرفر. |
+| `storage/logs/laravel.log` | لا يُرفع ولا يُنسخ بين البيئات. |
+| `storage/app/google-tts-key.txt` | سرّي: لا يُرفع إلى Git ولا يُنسخ إلى السيرفر إلا عند الحاجة. |
+| `storage/backups/` | نسخ قاعدة البيانات، مستثناة من Git. |
+
+---
+
+## 6) النسخ الاحتياطي والاسترجاع
+
+```bash
+# نسخة يدوية
+bash scripts/backup-db.sh
+
+# جدولة يومية (cron) الساعة 3 فجراً
+0 3 * * * cd /path/to/rosookh && bash scripts/backup-db.sh >> storage/logs/backup.log 2>&1
+```
+
+الاسترجاع:
+
+```bash
+gunzip < storage/backups/rosookh-20261205-030000.sql.gz | mysql -u USER -p DB_NAME
+```
+
+> انسخ ملفات `public/audio/stories` و`public/images/surah-stories` دورياً إلى مكان خارج السيرفر أيضاً؛ النسخة الاحتياطية للقاعدة لا تحتوي الملفات.
+
+---
+
+## 7) قائمة تحقق قبل الإعلان
+
+- [ ] `php artisan rosookh:production-check` بلا أخطاء حمراء.
+- [ ] `APP_ENV=production` و`APP_DEBUG=false`.
+- [ ] `APP_URL` هو الدومين الحقيقي بـ`https`.
+- [ ] HTTPS يعمل وكل الروابط والأصوات تُحمَّل بلا تحذير «محتوى مختلط».
+- [ ] تسجيل الدخول، التسجيل، استعادة كلمة المرور تعمل.
+- [ ] بريد التحقق يصل فعلاً.
+- [ ] لوحة الإدارة محمية بمصادقة ثنائية.
+- [ ] `admin-password.txt` و`.env` غير قابلين للوصول من المتصفح: جرّب `https://your-domain.com/.env` (يجب أن يرد 403 أو 404).
+- [ ] نسخة احتياطية حديثة موجودة في `storage/backups`.
+- [ ] `storage/logs/laravel.log` بلا أخطاء متكررة.
+- [ ] صفحة الحكايات تعرض الحكايات العشرين، والتسميع يعمل بالميكروفون.
+
+---
+
+## 8) أعطال شائعة
+
+| العَرَض | السبب المحتمل | الحل |
+|---|---|---|
+| 500 بعد النشر | صلاحيات `storage` أو `bootstrap/cache` | `chmod -R ug+rwX storage bootstrap/cache` |
+| صفحة بيضاء / 404 لكل الروابط | DocumentRoot على جذر المشروع و`mod_rewrite` معطّل | فعّل `mod_rewrite` أو اضبط الجذر على `public` |
+| تسجيل الدخول لا يثبت | `SESSION_SECURE_COOKIE=true` بدون HTTPS | ركّب SSL أو عطّل الخيار مؤقتاً |
+| «محتوى مختلط» في الأصوات | `APP_URL` بـ`http` أو أصول مطلقة قديمة | صحّح `APP_URL` ثم `php artisan config:cache` |
+| خطأ `Table 'sessions' doesn't exist` | `SESSION_DRIVER=database` والهجرات ناقصة | `php artisan migrate --force` |
+| تعديلات لا تظهر | كاش الإعدادات/العروض | `php artisan optimize:clear` ثم أعد البناء |
+| رفع صوت كبير يفشل | `upload_max_filesize` / `post_max_size` | ارفعهما إلى 25M في `php.ini` |

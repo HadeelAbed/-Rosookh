@@ -58,8 +58,16 @@ cp .env.example .env
 | `/parent` | لوحة ولي الأمر |
 | `/admin` | لوحة الإدارة |
 
+## النشر على سيرفر
+
+- الدليل الكامل: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+- نشر/تحديث آمن: `bash scripts/deploy.sh`
+- نسخة احتياطية لقاعدة البيانات: `bash scripts/backup-db.sh`
+- فحص الجاهزية قبل الإعلان: `php artisan rosookh:production-check`
+
 ## ملفات التوثيق
 
+- `docs/DEPLOYMENT.md` - النشر والتطوير الآمن
 - `outputs/ROSOOKH_Analysis.md` - التحليل الشامل والتصميم
 - `outputs/PROJECT_PROGRESS.md` - تتبع التقدم والقرارات
 
