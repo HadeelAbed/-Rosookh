@@ -496,6 +496,9 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastHeardAt = Date.now();
 
     const STORAGE_KEY = 'rosookh.recite.{{ $planItem?->id ?? 's'.$surah->id }}';
+    // نطاق الحفظ: مفتاح الخطة أو السورة، حتى لا يُطبَّق محفوظ نطاق آخر (خطة ثانية
+    // لنفس السورة) على آيات هذه الصفحة.
+    const SYNC_SCOPE = STORAGE_KEY;
     let savedRevealed = {};
     let savedAt = 0;
 
@@ -527,7 +530,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function queueSync() {
-        syncPending = { revealed: savedRevealed, at: savedAt };
+        syncPending = { revealed: savedRevealed, at: savedAt, scope: SYNC_SCOPE };
         clearTimeout(syncTimer);
         syncTimer = setTimeout(flushSync, 2000);
     }
@@ -564,6 +567,12 @@ document.addEventListener('DOMContentLoaded', () => {
             .then(response => (response.ok ? response.json() : null))
             .then(data => {
                 const remote = data?.payload?.recite;
+
+                // محفوظ نطاق مختلف: لا نلمس محفوظ هذه الصفحة
+                if (remote?.scope && remote.scope !== SYNC_SCOPE) {
+                    return;
+                }
+
                 const remoteAt = Number(remote?.at) || 0;
                 const remoteRevealed = remote?.revealed && typeof remote.revealed === 'object' ? remote.revealed : null;
 

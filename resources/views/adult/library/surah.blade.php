@@ -1770,7 +1770,12 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    openBtn.addEventListener('click', () => openPanel(0));
+    // ننتظر محفوظ الحساب قبل فتح اللوحة: حتى لو كان محفوظ هذا المتصفح قديماً
+    // نعرض الأحدث من متصفح آخر، ولا نكتب فوقه بحالة قديمة.
+    openBtn.addEventListener('click', () => {
+        const ready = window.rosookhTasmeeSync?.load();
+        (ready || Promise.resolve()).then(() => openPanel(0));
+    });
     document.getElementById('tasmee-close').addEventListener('click', closePanel);
 
     AYAHS.forEach((ayah, i) => {

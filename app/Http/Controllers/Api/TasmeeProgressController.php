@@ -32,6 +32,13 @@ class TasmeeProgressController extends Controller
         // نقبل أجزاءً فقط (progress / inline / listening / recite) ونمرّغها فوق المحفوظ
         $incoming = $data['payload'];
 
+        $encoded = json_encode($incoming, JSON_UNESCAPED_UNICODE);
+
+        // حد أعلى لحجم المحفوظ حتى لا يتحول صف واحد إلى مخزن ضخم
+        if ($encoded === false || strlen($encoded) > 64 * 1024) {
+            return response()->json(['error' => 'Progress payload is too large'], 413);
+        }
+
         $progress = TasmeeProgress::firstOrNew([
             'user_id' => auth()->id(),
             'surah_id' => $surah->id,

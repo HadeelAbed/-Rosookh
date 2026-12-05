@@ -139,7 +139,9 @@ class SurahStoryTest extends TestCase
         $this->artisan('quran:import-kids-content', ['--stories' => true])
             ->assertSuccessful();
 
-        $this->assertSame(10, SurahStory::count());
+        $this->assertSame(20, SurahStory::count());
         $this->assertDatabaseHas('surah_stories', ['tagline' => 'نهر في الجنة عطاءً للنبي صلى الله عليه وسلم']);
+        $this->assertDatabaseHas('surah_stories', ['tagline' => 'لا مساومة في التوحيد']);
+        $this->assertDatabaseHas('surah_stories', ['tagline' => 'مع العسر يسر']);
     }
 }

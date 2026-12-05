@@ -198,6 +198,29 @@ class TaskTest extends TestCase
     }
 
     /** @test */
+    public function a_repeated_submission_does_not_double_the_stars(): void
+    {
+        // ضغطة مزدوجة أو إعادة إرسال بعد الحفظ لا تُحسب جلسة ثانية
+        $payload = ['ratings' => [], 'duration_seconds' => 60];
+
+        $this->actingAs($this->child)
+            ->postJson(route('child.task.complete', $this->planItem), $payload)
+            ->assertOk();
+
+        $stars = $this->child->childProfile->fresh()->total_stars;
+
+        $this->actingAs($this->child)
+            ->postJson(route('child.task.complete', $this->planItem), $payload)
+            ->assertOk()
+            ->assertJsonPath('duplicate', true)
+            ->assertJsonPath('stars', 0);
+
+        $this->assertSame($stars, $this->child->childProfile->fresh()->total_stars);
+        $this->assertDatabaseCount('sessions', 1);
+        $this->assertDatabaseCount('session_ayahs', 3);
+    }
+
+    /** @test */
     public function listening_and_reading_are_saved_and_shown_in_progress(): void
     {
         $this->actingAs($this->child)->postJson(route('child.task.activity', $this->planItem), [

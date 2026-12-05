@@ -181,6 +181,41 @@ class TaskController extends Controller
         $user = Auth::user();
         $profile = $user->childProfile;
 
+        // ضغطة مزدوجة أو إعادة إرسال سريعة (تحديث الصفحة بعد الحفظ) لا تُنشئ جلسة
+        // ثانية ولا تُضاعف النجوم والنقاط والمراجعات لنفس المهمة.
+        $recent = Session::where('user_id', $user->id)
+            ->where('type', 'recite')
+            ->where('status', 'completed')
+            ->where('created_at', '>=', now()->subMinute())
+            ->get()
+            ->first(fn (Session $session) => (int) ($session->metadata['plan_item_id'] ?? 0) === $planItem->id);
+
+        if ($recent) {
+            return response()->json([
+                'ok' => true,
+                'duplicate' => true,
+                'stars' => 0,
+                'points' => 0,
+                'total_stars' => $profile?->total_stars ?? 0,
+                'streak' => $profile?->current_streak ?? 0,
+                'level_name' => $profile?->getLevelName() ?? '',
+                'level_progress' => round($profile?->getNextLevelProgress() ?? 0),
+                'plan_completed' => false,
+                'plan_percent' => $planItem->plan?->getProgressPercent() ?? 0,
+                'summary' => [
+                    'surah' => $planItem->surah->name_ar,
+                    'ayah_start' => $planItem->ayah_start,
+                    'ayah_end' => $planItem->ayah_end,
+                    'ayahs' => $recent->ayahs_count,
+                    'perfect' => $recent->perfect_count,
+                    'good' => max(0, $recent->ayahs_count - $recent->perfect_count - $recent->mistakes_count),
+                    'needs_work' => $recent->mistakes_count,
+                    'minutes' => max(1, (int) round($recent->duration_seconds / 60)),
+                ],
+                'next' => null,
+            ]);
+        }
+
         $result = DB::transaction(function () use ($planItem, $ayahs, $ratings, $perfect, $good, $needsWork, $user, $profile, $data, $service) {
             $session = Session::create([
                 'user_id' => $user->id,

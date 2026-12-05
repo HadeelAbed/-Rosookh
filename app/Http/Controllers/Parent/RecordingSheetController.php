@@ -72,10 +72,15 @@ class RecordingSheetController extends Controller
         File::ensureDirectoryExists($directory);
 
         $base = $surah->number.'-'.$scene;
-        $target = $directory.'/'.$base.'.'.$extension;
 
-        if (File::exists($target)) {
-            File::delete($target);
+        // التسجيل الجديد يستبدل المشهد كله: نحذف كل النسخ السابقة بكل الصيغ،
+        // وإلا بقي ملف قديم (آلي أو بصيغة مختلفة) وأخذه المشغّل بدل التسجيل الجديد.
+        foreach (['wav', 'm4a', 'mp3', 'ogg', 'webm', 'aac', 'mp4'] as $oldExtension) {
+            $oldPath = $directory.'/'.$base.'.'.$oldExtension;
+
+            if (File::exists($oldPath)) {
+                File::delete($oldPath);
+            }
         }
 
         $validated['audio']->move($directory, $base.'.'.$extension);

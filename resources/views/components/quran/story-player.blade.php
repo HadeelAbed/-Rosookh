@@ -59,10 +59,11 @@
                 @endif
 
                 {{-- المشهد --}}
-                <div class="rounded-2xl bg-rosookh-secondary/60 px-4 py-6 sm:px-6">
+                {{-- بلا سرد صوتي لا توجد أزرار تنقّل، فنعرض كل المشاهد معاً لتبقى الحكاية كاملة --}}
+                <div class="rounded-2xl bg-rosookh-secondary/60 px-4 py-6 sm:px-6 {{ $hasAudio ? '' : 'space-y-4' }}">
                     @foreach ($scenes as $index => $scene)
                         <p data-story-scene
-                           class="story-scene text-center text-lg leading-9 text-rosookh-text {{ $index === 0 ? 'is-active' : 'hidden' }}">
+                           class="story-scene text-center text-lg leading-9 text-rosookh-text {{ ($index === 0 || ! $hasAudio) ? 'is-active' : 'hidden' }}">
                             {{ $scene['text'] }}
                         </p>
                     @endforeach
