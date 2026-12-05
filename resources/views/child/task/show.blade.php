@@ -824,11 +824,19 @@
                 if (event.error === 'no-speech' || event.error === 'aborted') return;
 
                 if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                    showMicAlert('لم يُسمح بالوصول إلى الميكروفون. اضغط أيقونة القفل في المتصفح واسمح بالمايك.');
+                    showMicAlert('لم يُسمح بالوصول إلى الميكروفون. اضغط أيقونة القفل في المتصفح واسمح بالمايك (Microphone).');
+                    stopMic();
+                } else if (event.error === 'audio-capture') {
+                    showMicAlert('لم يُعثر على ميكروفون. تأكد أن المايك يعمل وغير مستخدم من تطبيق آخر.');
+                    stopMic();
+                } else if (event.error === 'language-not-supported') {
+                    showMicAlert('هذا المتصفح/الجهاز لا يدعم التعرف على Arabic. استخدم Chrome على Android أو جهاز كمبيوتر (Chrome/Edge).');
                     stopMic();
                 } else if (event.error === 'network') {
                     showMicAlert('خدمة التعرف على الصوت غير متاحة. تأكد من الإنترنت واستخدم Chrome.');
                     stopMic();
+                } else {
+                    showMicAlert('تعذّر تشغيل الميكروفون (' + event.error + '). جرّب Chrome على Android/كمبيوتر.');
                 }
             };
 
@@ -899,7 +907,7 @@
         }
 
         if (!SR) {
-            micSupport.textContent = 'الميكروفون يحتاج متصفح Chrome أو Edge مع اتصال بالإنترنت. يمكنك الضغط على الآية لكشفها ثم تقييم نفسك.';
+            micSupport.textContent = 'الميكروفون (التعرف على الصوت) غير متاح في هذا المتصفح/الجهاز. على الجوال: استخدم Chrome (Android) مع سماح المايك. على iPhone/iPad: غير مدعوم (استخدم جهاز كمبيوتر). يمكنك الضغط على الآية لكشفها ثم تقييم نفسك.';
             micSupport.classList.remove('hidden');
             micBtn.disabled = true;
             micBtn.classList.add('opacity-40');
