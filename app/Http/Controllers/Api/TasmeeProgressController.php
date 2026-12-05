@@ -29,7 +29,7 @@ class TasmeeProgressController extends Controller
             'payload' => ['required', 'array'],
         ]);
 
-        // نقبل أجزاءً فقط (progress / inline / listening) ونمرّغها فوق المحفوظ
+        // نقبل أجزاءً فقط (progress / inline / listening / recite) ونمرّغها فوق المحفوظ
         $incoming = $data['payload'];
 
         $progress = TasmeeProgress::firstOrNew([
@@ -39,7 +39,7 @@ class TasmeeProgressController extends Controller
 
         $payload = is_array($progress->payload) ? $progress->payload : [];
 
-        foreach (['progress', 'inline', 'listening'] as $key) {
+        foreach (['progress', 'inline', 'listening', 'recite'] as $key) {
             if (array_key_exists($key, $incoming)) {
                 $payload[$key] = $incoming[$key];
             }

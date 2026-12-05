@@ -497,23 +497,93 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const STORAGE_KEY = 'rosookh.recite.{{ $planItem?->id ?? 's'.$surah->id }}';
     let savedRevealed = {};
+    let savedAt = 0;
+
+    // تقدّم التسميع محفوظ على الحساب: localStorage يسرّع العرض، والخادم يجعل
+    // نفس الحفظ يظهر في أي متصفح يفتح به المستخدم حسابه.
+    const progressUrl = @json(route('api.tasmee.progress.show', $surah));
+    const progressStoreUrl = @json(route('api.tasmee.progress.store', $surah));
+    let syncTimer = null;
+    let syncPending = null;
+
+    function flushSync() {
+        if (!syncPending) return;
+
+        const body = syncPending;
+        syncPending = null;
+        clearTimeout(syncTimer);
+        syncTimer = null;
+
+        fetch(progressStoreUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify({ payload: { recite: body } }),
+            keepalive: true,
+        }).catch(() => {});
+    }
+
+    function queueSync() {
+        syncPending = { revealed: savedRevealed, at: savedAt };
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(flushSync, 2000);
+    }
+
+    window.addEventListener('pagehide', flushSync);
 
     function loadSaved() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
             const saved = raw ? JSON.parse(raw) : null;
             savedRevealed = saved?.revealed && typeof saved.revealed === 'object' ? saved.revealed : {};
+            savedAt = Number(saved?.at) || 0;
         } catch (error) {
             savedRevealed = {};
+            savedAt = 0;
         }
     }
 
     function saveSaved() {
+        savedAt = Date.now();
+
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ revealed: savedRevealed, at: Date.now() }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ revealed: savedRevealed, at: savedAt }));
         } catch (error) {
             // تجاهل
         }
+
+        queueSync();
+    }
+
+    // تقدّم محفوظ على الحساب من متصفح آخر يحلّ محل محفوظ هذا المتصفح إن كان أحدث
+    function syncFromServer() {
+        fetch(progressUrl, { headers: { 'Accept': 'application/json' } })
+            .then(response => (response.ok ? response.json() : null))
+            .then(data => {
+                const remote = data?.payload?.recite;
+                const remoteAt = Number(remote?.at) || 0;
+                const remoteRevealed = remote?.revealed && typeof remote.revealed === 'object' ? remote.revealed : null;
+
+                if (remoteRevealed && remoteAt > savedAt) {
+                    savedRevealed = remoteRevealed;
+                    savedAt = remoteAt;
+
+                    try {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify({ revealed: savedRevealed, at: savedAt }));
+                    } catch (error) {
+                        // تجاهل
+                    }
+
+                    applySavedReveals();
+                } else if (savedAt > 0 && savedAt > remoteAt) {
+                    // محفوظ هذا المتصفح أحدث — نرفعه للحساب حتى يراه المتصفح الثاني
+                    queueSync();
+                }
+            })
+            .catch(() => {});
     }
 
     function rememberReveal(index) {
@@ -1012,6 +1082,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     loadSaved();
     applySavedReveals();
+    syncFromServer();
 
     document.querySelectorAll('.recite-mic-btn').forEach(btn => {
         btn.addEventListener('click', () => {
