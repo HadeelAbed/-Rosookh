@@ -23,6 +23,13 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
+# ===== أنواع ملفات محرّك التسميع =====
+# الاستضافة لا ترسل Content-Type لملفات .mjs، فيرفض المتصفح تحميلها كوحدة JS
+<IfModule mod_mime.c>
+    AddType text/javascript .mjs
+    AddType application/wasm .wasm
+</IfModule>
+
 # ===== تقوية إضافية (رُسوخ) =====
 # منع عرض محتويات المجلدات
 Options -Indexes
