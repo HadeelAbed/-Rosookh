@@ -165,8 +165,6 @@
                     <p class="text-xs text-rosookh-textMuted mt-2">قيّمت <span id="rated-count">0</span> من {{ $taskAyahs->count() }}</p>
                 </div>
 
-                <div id="mic-support" class="hidden mb-4 rounded-xl border-2 border-rosookh-primary/30 bg-rosookh-secondary p-3 text-sm text-rosookh-primary"></div>
-
                 {{-- محرّك التسميع Tilawa (نفس محرّك رحلة الكبار): يلتقط الكلمات على الجهاز بلا خدمات خارجية --}}
                 <div id="tilawa-pilot"
                      data-surah="{{ $task->surah->number }}"
@@ -175,27 +173,13 @@
                      data-tier="{{ config('services.tilawa.tier') }}"
                      data-asset-base="{{ config('services.tilawa.asset_base') }}">
 
-                    {{-- اختبار الميكروفون: يفصل بين مشكلة الإذن/الجهاز ومشكلة المحرّك --}}
-                    <div class="mb-4 rounded-xl border-2 border-child-sky/30 bg-white p-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <p class="text-sm text-rosookh-text">المايك ما يشتغل؟ اختبره أولاً</p>
-                            <button id="mic-test" data-tilawa-mic-test type="button" class="btn btn-secondary btn-sm">اختبار الميكروفون (5 ثوان)</button>
-                        </div>
-                        <p id="mic-test-result" class="mt-2 text-xs text-rosookh-textMuted"></p>
-                        <pre id="mic-diag" data-tilawa-detail dir="ltr" class="mt-2 hidden max-h-32 overflow-auto rounded-lg bg-rosookh-surface p-2 text-left text-[0.65rem] leading-5 text-rosookh-textMuted"></pre>
-                        <button id="mic-diag-copy" data-tilawa-copy type="button" class="mt-2 hidden rounded-lg border border-rosookh-border px-2 py-1 text-[0.65rem] text-rosookh-textMuted">نسخ التشخيص</button>
-                    </div>
-
                     <div class="bg-rosookh-secondary rounded-2xl p-4 mb-4 text-center">
                         <div class="flex flex-wrap items-center justify-center gap-4">
                             <button id="recite-mic" data-tilawa-start type="button" class="w-16 h-16 rounded-full bg-rosookh-primary text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
                                 <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
                             </button>
                             <button data-tilawa-stop type="button" class="btn-kid-secondary hidden">إيقاف الاستماع</button>
-                            <div class="text-right">
-                                <p class="font-medium text-rosookh-primary" id="mic-state" data-tilawa-status>اضغط المايك للبدء</p>
-                                <p class="text-xs text-child-sky">أنا أسمعك وأتحقق من كل كلمة</p>
-                            </div>
+                            <p class="font-medium text-rosookh-primary" id="mic-state" data-tilawa-status>اضغط المايك للبدء</p>
                         </div>
 
                         <div data-tilawa-progress class="mt-3 hidden">

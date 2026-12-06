@@ -483,8 +483,7 @@ if (root) {
                         onProgress: (progress) => {
                             const pct = Math.round((progress.fraction || 0) * 100);
                             barEl.style.width = pct + '%';
-                            const label = tier === 'lite' ? 'النسخة المصغّرة' : 'المحرك';
-                            say(`نحمّل ${label} مرة واحدة… ${pct}%`);
+                            say(`نجهّز السماع… ${pct}%`);
                         },
                     });
 
