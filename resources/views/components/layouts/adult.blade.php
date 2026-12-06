@@ -38,6 +38,27 @@
                 </nav>
 
                 <div class="flex items-center gap-3 shrink-0">
+                    {{-- قائمة الهامبرجر للجوال (تظهر فقط حين تختفي قائمة سطح المكتب) --}}
+                    <details class="relative md:hidden">
+                        <summary class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-xl border border-rosookh-border bg-white text-rosookh-primary" aria-label="فتح القائمة">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                        </summary>
+                        <nav class="absolute left-1/2 z-50 mt-2 w-52 -translate-x-1/2 rounded-2xl border border-rosookh-border bg-rosookh-surface p-1.5 shadow-elevation-2" aria-label="التنقل على الجوال">
+                            @foreach ([
+                                ['adult.dashboard', 'الرئيسية'],
+                                ['adult.plan.index', 'خطتي'],
+                                ['adult.library.index', 'المكتبة'],
+                                ['adult.progress.index', 'التقدم'],
+                                ['adult.review.index', 'المراجعة'],
+                                ['adult.family.index', 'أطفالي'],
+                                ['adult.settings.index', 'الإعدادات'],
+                                ['profile.edit', 'الملف الشخصي'],
+                            ] as [$mobileRoute, $mobileLabel])
+                                <a href="{{ route($mobileRoute) }}" class="block rounded-lg px-3 py-2 text-sm text-rosookh-text hover:bg-rosookh-bgDeep {{ request()->routeIs(str_replace('.index', '.*', $mobileRoute)) ? 'bg-rosookh-surface2 font-semibold' : '' }}">{{ $mobileLabel }}</a>
+                            @endforeach
+                        </nav>
+                    </details>
+
                     <a href="{{ route('adult.family.index') }}" class="inline-flex chip" aria-label="أطفالي">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0M17 11a3 3 0 100-6m3 15a5 5 0 00-3-4.58"/></svg>
                         أطفالي

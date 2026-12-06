@@ -68,21 +68,31 @@
                 <div class="px-5 py-4 flex items-center justify-between gap-3">
                     <h1 class="font-heading text-lg font-bold text-rosookh-text min-w-0 truncate">{{ $title ?? 'لوحة الإدارة' }}</h1>
                     <div class="flex items-center gap-2 shrink-0">
+                        {{-- القائمة الجانبية تختفي على الجوال، فتظهر قائمة الهامبرجر بدلاً منها --}}
+                        <details class="relative lg:hidden">
+                            <summary class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-xl border border-rosookh-border bg-white text-rosookh-primary" aria-label="فتح قائمة الإدارة">
+                                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                            </summary>
+                            <nav class="absolute left-1/2 z-50 mt-2 w-52 -translate-x-1/2 rounded-2xl border border-rosookh-border bg-rosookh-surface p-1.5 shadow-elevation-2" aria-label="تنقل لوحة الإدارة">
+                                @foreach ($adminLinks as [$route, $label, $path])
+                                    @php $activeMobile = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route)); @endphp
+                                    <a href="{{ route($route) }}"
+                                       class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors {{ $activeMobile ? 'bg-rosookh-surface2 font-semibold text-rosookh-text' : 'text-rosookh-sage hover:bg-rosookh-bgDeep hover:text-rosookh-text' }}">
+                                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}"/></svg>
+                                        <span>{{ $label }}</span>
+                                    </a>
+                                @endforeach
+                                <form method="POST" action="{{ route('logout') }}" class="border-t border-rosookh-border mt-1 pt-1">
+                                    @csrf
+                                    <button type="submit" class="w-full rounded-lg px-3 py-2 text-right text-sm text-rosookh-blush hover:bg-rosookh-bgDeep">تسجيل الخروج</button>
+                                </form>
+                            </nav>
+                        </details>
+
                         <a href="{{ route('home') }}" class="btn btn-ghost btn-sm">الموقع</a>
                         <span class="chip lg:hidden max-w-[9rem] overflow-hidden">{{ Auth::user()->name }}</span>
                     </div>
                 </div>
-
-                {{-- على الجوال تختفي القائمة الجانبية، فنوفّر شريط تنقل أفقي لكل الأقسام --}}
-                <nav class="lg:hidden overflow-x-auto border-t border-rosookh-border/70" aria-label="تنقل لوحة الإدارة">
-                    <div class="flex min-w-max gap-1 px-3 py-2">
-                        @foreach ($adminLinks as [$route, $label])
-                            @php $activeMobile = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route)); @endphp
-                            <a href="{{ route($route) }}"
-                               class="whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors {{ $activeMobile ? 'border-rosookh-border bg-rosookh-surface text-rosookh-text' : 'border-transparent text-rosookh-sage hover:bg-rosookh-bgDeep' }}">{{ $label }}</a>
-                        @endforeach
-                    </div>
-                </nav>
             </header>
 
             <main class="flex-1 p-5 sm:p-6" role="main">

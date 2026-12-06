@@ -34,6 +34,22 @@
                     <a href="{{ route('parent.recording-sheet') }}" class="nav-link {{ request()->routeIs('parent.recording-sheet') ? 'is-active' : '' }}">ورقة التسجيل</a>
                 </nav>
 
+                <details class="relative md:hidden">
+                    <summary class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-xl border border-rosookh-border bg-white text-rosookh-primary" aria-label="فتح القائمة">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    </summary>
+                    <nav class="absolute left-1/2 z-50 mt-2 w-52 -translate-x-1/2 rounded-2xl border border-rosookh-border bg-rosookh-surface p-1.5 shadow-elevation-2" aria-label="التنقل على الجوال">
+                        @foreach ([
+                            ['parent.dashboard', 'الأبناء'],
+                            ['parent.children.index', 'إدارة الربط'],
+                            ['parent.recording-sheet', 'ورقة التسجيل'],
+                            ['profile.edit', 'الملف الشخصي'],
+                        ] as [$mobileRoute, $mobileLabel])
+                            <a href="{{ route($mobileRoute) }}" class="block rounded-lg px-3 py-2 text-sm text-rosookh-text hover:bg-rosookh-bgDeep {{ request()->routeIs(str_replace('.index', '.*', $mobileRoute)) ? 'bg-rosookh-surface2 font-semibold' : '' }}">{{ $mobileLabel }}</a>
+                        @endforeach
+                    </nav>
+                </details>
+
                 <details class="relative">
                     <summary class="flex items-center gap-2 cursor-pointer list-none px-2 py-1 rounded-xl hover:bg-rosookh-bgDeep">
                         <span class="w-8 h-8 rounded-full bg-rosookh-surface2 border border-rosookh-border flex items-center justify-center text-sm font-bold text-rosookh-primary">{{ mb_substr(Auth::user()->name, 0, 1) }}</span>
