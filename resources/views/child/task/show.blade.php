@@ -167,37 +167,55 @@
 
                 <div id="mic-support" class="hidden mb-4 rounded-xl border-2 border-rosookh-primary/30 bg-rosookh-secondary p-3 text-sm text-rosookh-primary"></div>
 
-                {{-- اختبار الميكروفون: يفصل بين مشكلة الإذن/الجهاز ومشكلة محرك التعرّف --}}
-                <div class="mb-4 rounded-xl border-2 border-child-sky/30 bg-white p-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <p class="text-sm text-rosookh-text">المايك ما يشتغل؟ اختبره أولاً</p>
-                        <button id="mic-test" type="button" class="btn btn-secondary btn-sm">اختبار الميكروفون (5 ثوان)</button>
-                    </div>
-                    <div id="mic-level-wrap" class="hidden mt-3 h-2 w-full overflow-hidden rounded-full bg-rosookh-primary/15">
-                        <div id="mic-level" class="h-full w-0 rounded-full bg-rosookh-leaf transition-[width] duration-100"></div>
-                    </div>
-                    <p id="mic-test-result" class="mt-2 text-xs text-rosookh-textMuted"></p>
-                    <pre id="mic-diag" dir="ltr" class="mt-2 hidden max-h-32 overflow-auto rounded-lg bg-rosookh-surface p-2 text-left text-[0.65rem] leading-5 text-rosookh-textMuted"></pre>
-                    <button id="mic-diag-copy" type="button" class="mt-2 hidden rounded-lg border border-rosookh-border px-2 py-1 text-[0.65rem] text-rosookh-textMuted">نسخ التشخيص</button>
-                </div>
+                {{-- محرّك التسميع Tilawa (نفس محرّك رحلة الكبار): يلتقط الكلمات على الجهاز بلا خدمات خارجية --}}
+                <div id="tilawa-pilot"
+                     data-surah="{{ $task->surah->number }}"
+                     data-from="{{ $task->ayah_start }}"
+                     data-to="{{ $task->ayah_end }}"
+                     data-tier="{{ config('services.tilawa.tier') }}"
+                     data-asset-base="{{ config('services.tilawa.asset_base') }}">
 
-                <div class="bg-rosookh-secondary rounded-2xl p-4 mb-4 text-center">
-                    <div class="flex items-center justify-center gap-4">
-                        <button id="recite-mic" type="button" class="w-16 h-16 rounded-full bg-rosookh-primary text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
-                            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
-                        </button>
-                        <div class="text-right">
-                            <p class="font-medium text-rosookh-primary" id="mic-state">اضغط المايك للبدء</p>
-                            <p class="text-xs text-child-sky">أنا أسمعك وأتحقق من كل كلمة</p>
+                    {{-- اختبار الميكروفون: يفصل بين مشكلة الإذن/الجهاز ومشكلة المحرّك --}}
+                    <div class="mb-4 rounded-xl border-2 border-child-sky/30 bg-white p-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p class="text-sm text-rosookh-text">المايك ما يشتغل؟ اختبره أولاً</p>
+                            <button id="mic-test" data-tilawa-mic-test type="button" class="btn btn-secondary btn-sm">اختبار الميكروفون (5 ثوان)</button>
+                        </div>
+                        <p id="mic-test-result" class="mt-2 text-xs text-rosookh-textMuted"></p>
+                        <pre id="mic-diag" data-tilawa-detail dir="ltr" class="mt-2 hidden max-h-32 overflow-auto rounded-lg bg-rosookh-surface p-2 text-left text-[0.65rem] leading-5 text-rosookh-textMuted"></pre>
+                        <button id="mic-diag-copy" data-tilawa-copy type="button" class="mt-2 hidden rounded-lg border border-rosookh-border px-2 py-1 text-[0.65rem] text-rosookh-textMuted">نسخ التشخيص</button>
+                    </div>
+
+                    <div class="bg-rosookh-secondary rounded-2xl p-4 mb-4 text-center">
+                        <div class="flex flex-wrap items-center justify-center gap-4">
+                            <button id="recite-mic" data-tilawa-start type="button" class="w-16 h-16 rounded-full bg-rosookh-primary text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
+                            </button>
+                            <button data-tilawa-stop type="button" class="btn-kid-secondary hidden">إيقاف الاستماع</button>
+                            <div class="text-right">
+                                <p class="font-medium text-rosookh-primary" id="mic-state" data-tilawa-status>اضغط المايك للبدء</p>
+                                <p class="text-xs text-child-sky">أنا أسمعك وأتحقق من كل كلمة</p>
+                            </div>
+                        </div>
+
+                        <div data-tilawa-progress class="mt-3 hidden">
+                            <div class="h-2 w-full overflow-hidden rounded-full bg-rosookh-primary/15">
+                                <div data-tilawa-bar class="h-full w-0 rounded-full bg-rosookh-primary transition-all duration-300"></div>
+                            </div>
+                        </div>
+
+                        <div id="mic-live" data-tilawa-live class="mt-3 hidden flex-wrap items-center justify-center gap-2">
+                            <p id="mic-heard" data-tilawa-live-text class="text-sm text-rosookh-textMuted min-h-[1.5rem]">أنا أسمعك… اقرأ بصوت واضح.</p>
+                            <div id="mic-level-wrap" data-tilawa-level-wrap class="hidden h-2 w-40 overflow-hidden rounded-full bg-rosookh-primary/15">
+                                <div id="mic-level" data-tilawa-level class="h-full w-0 rounded-full bg-rosookh-leaf transition-[width] duration-100"></div>
+                            </div>
                         </div>
                     </div>
-                    <p id="mic-heard" class="mt-3 text-sm text-rosookh-textMuted min-h-[1.5rem]"></p>
-                    <p id="mic-alert" class="hidden mt-2 rounded-xl border border-rosookh-primary/40 bg-rosookh-secondary px-3 py-2 text-sm text-rosookh-primary"></p>
                 </div>
 
                 <div class="space-y-3" id="recite-ayahs">
                     @foreach ($taskAyahs as $index => $ayah)
-                        <div class="recite-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-rosookh-primary/20 transition-all" data-ayah-id="{{ $ayah['id'] }}" data-index="{{ $index }}">
+                        <div class="recite-ayah p-4 bg-rosookh-surface/60 rounded-xl border-2 border-rosookh-primary/20 transition-all" data-ayah-id="{{ $ayah['id'] }}" data-index="{{ $index }}" data-ayah-number="{{ $ayah['number'] }}">
                             <div class="flex items-center justify-between mb-2">
                                 <span class="text-xs font-medium text-child-sky">آية {{ $ayah['number'] }}</span>
                                 <span class="ayah-mic-status text-xs text-rosookh-textMuted">لم تُسمع بعد</span>
@@ -205,7 +223,7 @@
 
                             <div class="recite-words quran-text-large text-rosookh-text text-center p-4 bg-rosookh-secondary rounded-xl cursor-pointer select-none" dir="rtl" data-revealed="false">
                                 @foreach (preg_split('/\s+/u', trim($ayah['text'])) as $word)
-                                    <span class="mic-word is-hidden">{{ $word }}</span>
+                                    <span class="mic-word recite-word is-hidden">{{ $word }}</span>
                                 @endforeach
                             </div>
                             <p class="text-center text-xs text-rosookh-textMuted mt-2">اضغط الآية لكشفها كاملة</p>
@@ -215,9 +233,9 @@
                                         data-audio="{{ $ayah['audio'] }}" aria-label="استمع للآية {{ $ayah['number'] }}">
                                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                                 </button>
-                                <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-leaf/30 text-rosookh-leaf hover:bg-rosookh-leaf/10 transition-all text-sm" data-rating="perfect" data-ayah-id="{{ $ayah['id'] }}">ممتاز</button>
-                                <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-primary/35 text-rosookh-primary hover:bg-rosookh-primary/10 transition-all text-sm" data-rating="good" data-ayah-id="{{ $ayah['id'] }}">جيد</button>
-                                <button type="button" class="recite-rating p-2 rounded-xl border-2 border-rosookh-border text-rosookh-textMuted hover:bg-rosookh-surface transition-all text-sm" data-rating="needs_work" data-ayah-id="{{ $ayah['id'] }}">أعيد</button>
+                                <button type="button" class="recite-rating recite-rating-btn p-2 rounded-xl border-2 border-rosookh-leaf/30 text-rosookh-leaf hover:bg-rosookh-leaf/10 transition-all text-sm" data-rating="perfect" data-ayah-id="{{ $ayah['id'] }}">ممتاز</button>
+                                <button type="button" class="recite-rating recite-rating-btn p-2 rounded-xl border-2 border-rosookh-primary/35 text-rosookh-primary hover:bg-rosookh-primary/10 transition-all text-sm" data-rating="good" data-ayah-id="{{ $ayah['id'] }}">جيد</button>
+                                <button type="button" class="recite-rating recite-rating-btn p-2 rounded-xl border-2 border-rosookh-border text-rosookh-textMuted hover:bg-rosookh-surface transition-all text-sm" data-rating="needs_work" data-ayah-id="{{ $ayah['id'] }}">أعيد</button>
                             </div>
                         </div>
                     @endforeach
@@ -284,6 +302,8 @@
             </div>
         </div>
     </div>
+
+    @vite('resources/js/tilawa-pilot.js')
 
     @push('scripts')
     <script>
@@ -511,11 +531,9 @@
 
         // ===== التسميع =====
 
-        // كشف الآية كاملة بالضغط (يبقى متاحاً كبديل لو لم يعمل المايك)
+        // كشف الآية كاملة بالضغط — يبقى متاحاً في أي وقت حتى لو تعثّر المحرّك
         document.querySelectorAll('.recite-words').forEach(el => {
             el.addEventListener('click', () => {
-                if (el.dataset.revealed !== 'false') return;
-                el.dataset.revealed = 'true';
                 el.querySelectorAll('.mic-word').forEach(w => w.classList.remove('is-hidden'));
             });
         });
@@ -525,625 +543,10 @@
             btn.addEventListener('click', () => playSingleAyah(btn));
         });
 
-        // ===== التسميع الصوتي: مايك + ظهور الآية كلمة كلمة (نفس محرّك رحلة الكبار) =====
-        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-        const DISCONNECTED = ['الم', 'المص', 'المر', 'كهيعص', 'طه', 'طسم', 'طس', 'يس', 'ص', 'حم', 'عسق', 'حمعسق', 'ق', 'ن'];
-
-        const micBtn = document.getElementById('recite-mic');
-        const micState = document.getElementById('mic-state');
-        const micHeard = document.getElementById('mic-heard');
-        const micAlert = document.getElementById('mic-alert');
-        const micSupport = document.getElementById('mic-support');
-
-        const boxByIndex = {};
-        document.querySelectorAll('.recite-ayah').forEach(box => {
-            boxByIndex[Number(box.dataset.index)] = box;
-        });
-
-        const words = [];
-        const ayahMistakes = {};
-        let micPointer = 0;
-        let listening = false;
-        let recognition = null;
-        let micAlertTimer = null;
-        let allRecited = false;
-        let restartTimer = null;
-        let restartFailures = 0;
-        let interimConsumed = new Map();
-        let lastHeardAt = Date.now();
-        // بعض أجهزة أندرويد ما تدعم ar-SA وتقبل ar — نجرّبها مرة واحدة قبل الاستسلام
-        let recognitionLang = 'ar-SA';
-        let languageRetried = false;
-
-        Object.keys(boxByIndex).forEach(key => {
-            const box = boxByIndex[key];
-            box.querySelectorAll('.mic-word').forEach(span => {
-                const norm = normalizeArabic(span.textContent);
-                if (norm && !DISCONNECTED.includes(norm)) {
-                    words.push({ span, norm, ayahIndex: Number(key) });
-                } else {
-                    span.classList.remove('is-hidden');
-                    span.classList.add('is-ok');
-                }
-            });
-        });
-
-        function normalizeArabic(input) {
-            return (input || '')
-                // الألف الخنجرية في الرسم العثماني (ٱلْعَـٰلَمِينَ) تُحفظ ألفاً حتى تطابق النطق
-                .replace(/\u0670/g, '\u0627')
-                .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]/g, '')
-                .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
-                .replace(/\u0649/g, '\u064A')
-                .replace(/\u0629/g, '\u0647')
-                .replace(/\u0624/g, '\u0648')
-                .replace(/\u0626/g, '\u064A')
-                .replace(/\u0621/g, '')
-                .replace(/[^\u0621-\u064A\s]/g, ' ')
-                .replace(/\s+/g, ' ')
-                .trim();
-        }
-
-        function levenshtein(a, b) {
-            const m = a.length;
-            const n = b.length;
-            if (!m) return n;
-            if (!n) return m;
-
-            let previous = Array.from({ length: n + 1 }, (_, i) => i);
-
-            for (let i = 1; i <= m; i++) {
-                const current = [i];
-                for (let j = 1; j <= n; j++) {
-                    current[j] = Math.min(
-                        previous[j] + 1,
-                        current[j - 1] + 1,
-                        previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
-                    );
-                }
-                previous = current;
-            }
-
-            return previous[n];
-        }
-
-        // هيكل الكلمة بلا حروف المدّ: «الرحمن» و«الرحمان» يُنطقان مثل بعض
-        function skeleton(word) {
-            return word.replace(/[اوي]/g, '');
-        }
-
-        function isMatch(heard, expected) {
-            if (!heard || !expected) return false;
-            if (heard === expected) return true;
-            if (expected.length < 3) return false;
-            const allowed = expected.length >= 6 ? 2 : 1;
-
-            if (levenshtein(heard, expected) <= allowed) return true;
-
-            if (expected.length >= 4) {
-                const heardRoot = skeleton(heard);
-                const expectedRoot = skeleton(expected);
-
-                if (heardRoot.length >= 3 && heardRoot === expectedRoot) return true;
-            }
-
-            return false;
-        }
-
-        function acceptWord(entry) {
-            entry.span.classList.remove('is-hidden', 'is-bad');
-            entry.span.classList.add('is-ok');
-        }
-
-        function markMissed(entry) {
-            entry.span.classList.remove('is-hidden');
-            entry.span.classList.add('is-bad');
-        }
-
-        function showMicAlert(message) {
-            micAlert.textContent = message;
-            micAlert.classList.remove('hidden');
-            clearTimeout(micAlertTimer);
-            micAlertTimer = setTimeout(() => micAlert.classList.add('hidden'), 4500);
-        }
-
-        function finishAyah(ayahIndex) {
-            const box = boxByIndex[ayahIndex];
-            if (!box || box.dataset.done === 'true') return;
-            box.dataset.done = 'true';
-            box.classList.remove('border-rosookh-primary/20');
-            box.classList.add('border-rosookh-leaf/60');
-            box.querySelectorAll('.mic-word').forEach(w => w.classList.remove('is-hidden'));
-
-            const status = box.querySelector('.ayah-mic-status');
-            if (status) {
-                status.textContent = 'أُتمّت ✅';
-                status.classList.remove('text-rosookh-textMuted');
-                status.classList.add('text-rosookh-leaf');
-            }
-
-            const rating = (ayahMistakes[ayahIndex] || 0) === 0 ? 'perfect' : 'good';
-            box.querySelector(`.recite-rating[data-rating="${rating}"]`)?.click();
-
-            const next = boxByIndex[ayahIndex + 1];
-            if (next) next.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-
-        // يُرجع عدد الكلمات التي استُهلكت من النص المُلتقط، حتى لا تُقارن مرتين
-        //
-        // قاعدة الالتقاط: لا نلوّن بالأحمر من نتيجة مؤقتة، ولا نُحرّق بقية الآية
-        // بكلمة واحدة قالها المتعرّف بشكل مختلف — نبحث عن الكلمة في الكلمات القادمة
-        // ونعتبر ما بينهما فقط هو الفائت.
-        function consumeTranscript(text, isFinal = true) {
-            if (allRecited) return 0;
-            const heardWords = normalizeArabic(text).split(' ').filter(Boolean);
-            const lastWord = heardWords[heardWords.length - 1];
-            let used = 0;
-
-            const checkBoundary = () => {
-                const previous = words[micPointer - 1];
-                const nextWord = words[micPointer];
-
-                if (previous && (!nextWord || nextWord.ayahIndex !== previous.ayahIndex)) {
-                    finishAyah(previous.ayahIndex);
-                }
-            };
-
-            for (const word of heardWords) {
-                if (micPointer >= words.length) break;
-                const current = words[micPointer];
-                const next = words[micPointer + 1];
-
-                if (isMatch(word, current.norm)) {
-                    used++;
-                    acceptWord(current);
-                    micPointer++;
-                    checkBoundary();
-                } else if (next && word === current.norm + next.norm) {
-                    // المتعرّف لصق كلمتين معاً
-                    used++;
-                    acceptWord(current);
-                    acceptWord(next);
-                    micPointer += 2;
-                    checkBoundary();
-                } else if (micPointer > 0 && isMatch(word, words[micPointer - 1].norm)) {
-                    // تكرار للكلمة السابقة — نتجاهله
-                    used++;
-                    continue;
-                } else if (!isFinal && word === lastWord) {
-                    // آخر كلمة في نتيجة مؤقتة قد تكون نصف منطوقة — ننتظر النتيجة النهائية
-                    break;
-                } else {
-                    let ahead = 0;
-
-                    for (let step = 1; step <= 3 && micPointer + step < words.length; step++) {
-                        if (isMatch(word, words[micPointer + step].norm)) {
-                            ahead = step;
-                            break;
-                        }
-                    }
-
-                    if (ahead > 0) {
-                        used++;
-
-                        for (let step = 0; step < ahead; step++) {
-                            const skipped = words[micPointer + step];
-                            ayahMistakes[skipped.ayahIndex] = (ayahMistakes[skipped.ayahIndex] || 0) + 1;
-                            markMissed(skipped);
-                        }
-
-                        micPointer += ahead;
-                        acceptWord(words[micPointer]);
-                        micPointer++;
-                        checkBoundary();
-                    } else if (!isFinal) {
-                        // نتيجة مؤقتة غير مستقرة — لا نحكم عليها
-                        used++;
-                        continue;
-                    } else {
-                        // كلمة لم يفهمها المتعرّف: نتجاهلها ونبقي المؤشر مكانه
-                        used++;
-                        showMicAlert(`سمعنا «${word}» — أعد الكلمة المظللة بالأحمر`);
-                    }
-                }
-
-                if (micPointer >= words.length) {
-                    allRecited = true;
-                    stopMic();
-                    micState.textContent = 'ما شاء الله! تم تسميع كل الآيات 🎉';
-                    micHeard.textContent = 'اضغط «أنهيت التسميع» لحفظ إنجازك';
-                    document.getElementById('recite-finish').classList.add('ring-4', 'ring-rosookh-leaf/40');
-                    break;
-                }
-            }
-
-            return used;
-        }
-
-        // ===== تشخيص الميكروفون على الجوال =====
-        const micDiagBox = document.getElementById('mic-diag');
-        const micDiagCopy = document.getElementById('mic-diag-copy');
-        const micTestBtn = document.getElementById('mic-test');
-        const micTestResult = document.getElementById('mic-test-result');
-        const micLevelWrap = document.getElementById('mic-level-wrap');
-        const micLevelBar = document.getElementById('mic-level');
-        const micDiagLines = [];
-
-        // أسباب معروفة على الجوال: متصفح داخل تطبيق، أو خدمة تعرّف غير متوفرة، أو إذن محظور.
-        function micEnvironmentHint() {
-            const ua = navigator.userAgent || '';
-
-            if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Snapchat|TikTok|MicroMessenger/i.test(ua)) {
-                return 'أنت تفتح الصفحة داخل تطبيق (واتساب/فيسبوك/إنستغرام). افتح الرابط في Chrome (أندرويد) أو Safari (آيفون) حتى يعمل المايك.';
-            }
-
-            if (!window.isSecureContext) {
-                return 'الصفحة لازم تُفتح عبر https حتى يسمح المتصفح بالميكروفون.';
-            }
-
-            return '';
-        }
-
-        function showDiagnostics(extra) {
-            micDiagLines.push(extra);
-            micDiagBox.textContent = micDiagLines.join('\n');
-            micDiagBox.classList.remove('hidden');
-            micDiagCopy.classList.remove('hidden');
-        }
-
-        micDiagCopy.addEventListener('click', async () => {
-            try {
-                await navigator.clipboard.writeText(micDiagBox.textContent);
-                micDiagCopy.textContent = 'تم النسخ ✓';
-            } catch (error) {
-                micDiagCopy.textContent = 'حدّد النص وانسخه يدوياً';
-            }
-        });
-
-        function withTimeout(promise, ms, message) {
-            return Promise.race([
-                promise,
-                new Promise((resolve, reject) => {
-                    setTimeout(() => reject(Object.assign(new Error(message), { name: 'TimeoutError' })), ms);
-                }),
-            ]);
-        }
-
-        function micErrorMessage(error) {
-            const name = error?.name || '';
-
-            if (name === 'TimeoutError') {
-                return 'المتصفح لسا ينتظر إذن الميكروفون — اضغط «السماح» في النافذة اللي فوق، وبعدين جرّب من جديد.';
-            }
-            if (name === 'NotAllowedError' || name === 'SecurityError') {
-                return 'الميكروفون محظور لهذا الموقع. اضغط أيقونة القفل بجانب العنوان، اختر «السماح» للميكروفون، ثم أعد المحاولة.';
-            }
-            if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-                return 'ما لقينا ميكروفون على هذا الجهاز.';
-            }
-            if (name === 'NotReadableError' || name === 'TrackStartError') {
-                return 'الميكروفون مستخدم من تطبيق آخر (مكالمة مثلاً). سكّر التطبيق الآخر وجرّب من جديد.';
-            }
-
-            return 'ما قدرنا نفتح الميكروفون (' + (name || 'سبب غير معروف') + ').';
-        }
-
-        // اختبار 5 ثوانٍ بلا محرك التعرّف: يثبت هل الصوت يوصل من المايك أم لا.
-        let micTesting = false;
-
-        micTestBtn.addEventListener('click', async () => {
-            if (micTesting) return;
-            if (!navigator.mediaDevices?.getUserMedia) {
-                micTestResult.textContent = 'هذا المتصفح ما يدعم الوصول للميكروفون. افتح الصفحة في Chrome أو Safari.';
-                showDiagnostics('getUserMedia: غير متاح');
-                return;
-            }
-
-            micTesting = true;
-            micTestBtn.disabled = true;
-            micTestResult.textContent = 'نختبر… اتكلم بصوت عادي 5 ثوان.';
-
-            const request = navigator.mediaDevices.getUserMedia({ audio: true });
-            let stream = null;
-            let context = null;
-
-            try {
-                stream = await withTimeout(request, 20000, 'انتهت مهلة إذن الميكروفون');
-                context = new (window.AudioContext || window.webkitAudioContext)();
-                await context.resume?.();
-            } catch (error) {
-                request.then((late) => late.getTracks().forEach((track) => track.stop())).catch(() => {});
-                micTestResult.textContent = micErrorMessage(error);
-                showDiagnostics(['stage: mic-test', 'name: ' + (error?.name || '-'), 'message: ' + (error?.message || '-')].join('\n'));
-                micTesting = false;
-                micTestBtn.disabled = false;
-                return;
-            }
-
-            const analyser = context.createAnalyser();
-            analyser.fftSize = 1024;
-
-            const source = context.createMediaStreamSource(stream);
-            source.connect(analyser);
-
-            const samples = new Float32Array(analyser.fftSize);
-            const startedAt = Date.now();
-            let peak = 0;
-            let raf = null;
-
-            micLevelWrap.classList.remove('hidden');
-
-            const tick = () => {
-                analyser.getFloatTimeDomainData(samples);
-                let sum = 0;
-                for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
-                const pct = Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
-                peak = Math.max(peak, pct);
-                micLevelBar.style.width = pct + '%';
-
-                if (Date.now() - startedAt < 5000) {
-                    raf = requestAnimationFrame(tick);
-                }
-            };
-
-            tick();
-
-            setTimeout(async () => {
-                cancelAnimationFrame(raf);
-
-                try {
-                    source.disconnect();
-                    analyser.disconnect();
-                } catch (error) {
-                    // تم الفصل
-                }
-
-                stream.getTracks().forEach((track) => track.stop());
-                await context.close?.();
-
-                micLevelBar.style.width = '0%';
-                micLevelWrap.classList.add('hidden');
-                micTestBtn.disabled = false;
-                micTesting = false;
-
-                micTestResult.textContent = peak >= 10
-                    ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). ارجع واضغط زر المايك الكبير وابدأ التسميع.'
-                    : 'الميكروفون مفتوح بس ما وصلنا صوت — تأكد أنه مش مكتوم أو اختر مايك ثاني من إعدادات الجهاز.';
-
-                showDiagnostics(['stage: mic-test', 'peak: ' + peak + '%', 'secure: ' + window.isSecureContext, 'ua: ' + navigator.userAgent].join('\n'));
-            }, 5100);
-        });
-
-        // طلب إذن الميكروفون صراحةً قبل محرك التعرّف: أخطاء الإذن/الجهاز
-        // هنا مفهومة، أما محرك التعرّف فيرجع على الجوال أخطاء غامضة أو لا شيء.
-        let micPriming = false;
-
-        async function startMic() {
-            if (!SR || listening || allRecited || micPriming) return;
-
-            const hint = micEnvironmentHint();
-            if (hint) {
-                showMicAlert(hint);
-                showDiagnostics(['stage: environment', 'ua: ' + navigator.userAgent].join('\n'));
-            }
-
-            micPriming = true;
-            micAlert.classList.add('hidden');
-
-            if (navigator.mediaDevices?.getUserMedia) {
-                try {
-                    const stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 15000, 'انتهت مهلة إذن الميكروفون');
-                    stream.getTracks().forEach((track) => track.stop());
-                } catch (error) {
-                    micPriming = false;
-                    showMicAlert(micErrorMessage(error));
-                    showDiagnostics(['stage: permission', 'name: ' + (error?.name || '-'), 'ua: ' + navigator.userAgent].join('\n'));
-                    micState.textContent = 'الميكروفون غير متاح';
-                    return;
-                }
-            }
-
-            micPriming = false;
-            if (listening) return;
-
-            listening = true;
-            restartFailures = 0;
-            bootRecognition();
-        }
-
-        // كروم يقطع الجلسة بعد صمت ويعيد تشغيلها؛ نبدأ كل محاولة بمحرّك جديد
-        // حتى لا تبقى الواجهة تقول «أنا أسمعك» بينما الالتقاط واقف.
-        function bootRecognition() {
-            if (!listening || allRecited) return;
-
-            lastHeardAt = Date.now();
-            clearTimeout(restartTimer);
-            restartTimer = null;
-
-            if (recognition) {
-                try {
-                    recognition.onend = null;
-                    recognition.abort();
-                } catch (error) {
-                    // تجاهل
-                }
-            }
-
-            const engine = new SR();
-            recognition = engine;
-            engine.lang = recognitionLang;
-            engine.continuous = true;
-            engine.interimResults = true;
-            engine.maxAlternatives = 1;
-
-            engine.onstart = () => {
-                if (recognition !== engine) return;
-
-                lastHeardAt = Date.now();
-                restartFailures = 0;
-                interimConsumed = new Map();
-
-                micState.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح 🎤';
-                micBtn.classList.add('ring-4', 'ring-rosookh-leaf/40');
-            };
-
-            engine.onresult = (event) => {
-                if (recognition !== engine) return;
-
-                lastHeardAt = Date.now();
-
-                let interim = '';
-
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    const result = event.results[i];
-                    const heard = normalizeArabic(result[0].transcript).split(' ').filter(Boolean);
-                    const already = interimConsumed.get(i) || 0;
-
-                    // نطابق على النتائج المؤقتة أيضاً حتى تظهر الكلمة لحظة نطقها
-                    if (!allRecited && heard.length > already) {
-                        const used = consumeTranscript(heard.slice(already).join(' '), result.isFinal);
-                        if (used > 0) interimConsumed.set(i, already + used);
-                    }
-
-                    if (result.isFinal) {
-                        interimConsumed.delete(i);
-                    } else {
-                        interim += result[0].transcript + ' ';
-                    }
-                }
-
-                if (interim.trim() && !allRecited) {
-                    micHeard.textContent = 'سمعنا: ' + interim.trim();
-                }
-            };
-
-            engine.onerror = (event) => {
-                if (recognition !== engine) return;
-                if (event.error === 'no-speech' || event.error === 'aborted') return;
-
-                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                    showMicAlert('لم يُسمح بالوصول إلى الميكروفون. اضغط أيقونة القفل في المتصفح واسمح بالمايك (Microphone).');
-                    stopMic();
-                } else if (event.error === 'audio-capture') {
-                    showMicAlert('لم يُعثر على ميكروفون. تأكد أن المايك يعمل وغير مستخدم من تطبيق آخر.');
-                    stopMic();
-                } else if (event.error === 'language-not-supported') {
-                    if (!languageRetried) {
-                        // جرّب لغة أعم (ar) بدل ar-SA
-                        languageRetried = true;
-                        recognitionLang = 'ar';
-                        micState.textContent = 'أنا أسمعك…';
-                        scheduleRecognitionRestart();
-
-                        return;
-                    }
-
-                    showMicAlert('هذا المتصفح/الجهاز لا يدعم التعرف على العربية. استخدم Chrome على أندرويد أو Safari على آيفون.');
-                    showDiagnostics(['stage: recognition', 'error: language-not-supported', 'ua: ' + navigator.userAgent].join('\n'));
-                    stopMic();
-                } else if (event.error === 'network') {
-                    showMicAlert('خدمة التعرف على الصوت غير متاحة. تأكد من الإنترنت واستخدم Chrome.');
-                    stopMic();
-                } else {
-                    showMicAlert('تعذّر تشغيل التعرّف على الصوت (' + event.error + ').');
-                    showDiagnostics(['stage: recognition', 'error: ' + event.error, 'ua: ' + navigator.userAgent].join('\n'));
-                }
-            };
-
-            engine.onend = () => {
-                if (recognition !== engine) return;
-
-                recognition = null;
-
-                if (!listening || allRecited) return;
-
-                scheduleRecognitionRestart();
-            };
-
-            try {
-                engine.start();
-            } catch (error) {
-                scheduleRecognitionRestart();
-            }
-        }
-
-        function scheduleRecognitionRestart() {
-            if (!listening || allRecited) return;
-
-            restartFailures++;
-
-            if (restartFailures > 8) {
-                stopMic();
-                micState.textContent = 'انقطع الاتصال بالميكروفون — اضغط المايك للبدء من جديد.';
-
-                return;
-            }
-
-            clearTimeout(restartTimer);
-            restartTimer = setTimeout(bootRecognition, Math.min(1500, 250 * restartFailures));
-        }
-
-        // حماية: أحياناً تبقى جلسة الاستماع مفتوحة بدون أي نتيجة — نعيد تشغيلها بدل أن تعلّق.
-        setInterval(() => {
-            if (!listening || allRecited || !recognition) return;
-
-            if (Date.now() - lastHeardAt > 12000) {
-                bootRecognition();
-            }
-        }, 4000);
-
-        function stopMic() {
-            listening = false;
-            clearTimeout(restartTimer);
-            restartTimer = null;
-
-            if (recognition) {
-                try {
-                    recognition.onend = null;
-                    recognition.stop();
-                    recognition.abort();
-                } catch (error) {
-                    // تجاهل
-                }
-                recognition = null;
-            }
-
-            micBtn.classList.remove('ring-4', 'ring-rosookh-leaf/40');
-
-            if (!allRecited) {
-                micState.textContent = 'اضغط المايك للبدء';
-            }
-        }
-
-        if (!SR) {
-            micSupport.textContent = 'الميكروفون (التعرف على الصوت) غير متاح في هذا المتصفح/الجهاز. على الجوال: استخدم Chrome (Android) مع سماح المايك. على iPhone/iPad: غير مدعوم (استخدم جهاز كمبيوتر). يمكنك الضغط على الآية لكشفها ثم تقييم نفسك.';
-            micSupport.classList.remove('hidden');
-            micBtn.disabled = true;
-            micBtn.classList.add('opacity-40');
-            micState.textContent = 'الميكروفون غير متاح في هذا المتصفح';
-
-            if (micEnvironmentHint()) {
-                showMicAlert(micEnvironmentHint());
-            }
-
-            showDiagnostics(['stage: environment', 'recognition-api: غير متاح', 'secure: ' + window.isSecureContext, 'ua: ' + navigator.userAgent].join('\n'));
-        }
-
-        micBtn.addEventListener('click', () => {
-            if (listening) {
-                stopMic();
-                micHeard.textContent = 'توقفنا — اضغط المايك لتكمل من نفس الكلمة.';
-                return;
-            }
-
-            if (allRecited) {
-                micHeard.textContent = 'أتممت كل الآيات — اضغط «أنهيت التسميع».';
-                return;
-            }
-
-            startMic();
-        });
-
+        // التسميع الصوتي يتم بمحرّك Tilawa (resources/js/tilawa-pilot.js):
+        // يلتقط الكلام آيةً كلمة بكلمة على الجهاز نفسه بلا خدمات تعرّف خارجية.
+        // هذا مجرّد احتياطي لأن زر الإنهاء ينادي stopMic().
+        function stopMic() {}
         const ratedCount = document.getElementById('rated-count');
 
         document.querySelectorAll('.recite-rating').forEach(btn => {
