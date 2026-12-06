@@ -18,13 +18,13 @@
     <header class="site-header">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16 gap-4">
-                <a href="{{ route('adult.dashboard') }}" class="brand">
+                <a href="{{ route('adult.dashboard') }}" class="brand min-w-0">
                     <span class="brand-mark">
                         <x-brand-mark />
                     </span>
-                    <span class="leading-tight">
+                    <span class="leading-tight min-w-0">
                         <span class="brand-name block">رُسوخ</span>
-                        <span class="brand-sub block">رحلتك في حفظ القرآن</span>
+                        <span class="brand-sub hidden sm:block">رحلتك في حفظ القرآن</span>
                     </span>
                 </a>
 
@@ -37,7 +37,7 @@
                     <a href="{{ route('adult.family.index') }}" class="nav-link {{ request()->routeIs('adult.family.*') ? 'is-active' : '' }}">أطفالي</a>
                 </nav>
 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 shrink-0">
                     <a href="{{ route('adult.family.index') }}" class="inline-flex chip" aria-label="أطفالي">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0M17 11a3 3 0 100-6m3 15a5 5 0 00-3-4.58"/></svg>
                         أطفالي

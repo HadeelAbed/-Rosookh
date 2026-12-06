@@ -148,7 +148,7 @@
                     @endforeach
                 </div>
 
-                <div class="flex justify-center gap-3 mt-6">
+                <div class="flex flex-wrap justify-center gap-3 mt-6">
                     <button id="read-prev" class="btn-kid-secondary">العودة للاستماع</button>
                     <button id="read-next" class="btn-kid-primary">
                         التالي: سمّع لوحدك
@@ -223,7 +223,7 @@
                     @endforeach
                 </div>
 
-                <div class="flex justify-center gap-3 mt-6">
+                <div class="flex flex-wrap justify-center gap-3 mt-6">
                     <button id="recite-prev" class="btn-kid-secondary">العودة للقراءة</button>
                     <button id="recite-finish" class="btn-kid-primary" data-url="{{ route('child.task.complete', $task) }}">
                         أنهيت التسميع! 🎉

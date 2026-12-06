@@ -58,6 +58,13 @@
   ::selection { background-color: rgba(47, 125, 107, 0.2); color: var(--color-rosookh-text); }
 }
 
+/*
+ * أصناف المكوّنات داخل طبقة components: بهذا تتغلّب عليها أدوات Tailwind
+ * (مثل hidden و sm:flex)، فلا تظهر عناصر مخصّصة للإخفاء على الجوال ويختفي
+ * التمرير الأفقي. بدون هذه الطبقة يفرض .chip/.btn قيمة display ويُلغي hidden.
+ */
+@layer components {
+
 /* ---------- Buttons ---------- */
 .btn, .btn-primary, .btn-secondary, .btn-outline, .btn-ghost, .btn-success, .btn-danger {
   display: inline-flex;
@@ -669,6 +676,8 @@
   outline-offset: 3px;
 }
 .theme-pastel .btn, .theme-pastel .card-hover { will-change: auto; }
+
+}
 
 /* ---------- Utilities ---------- */
 @layer utilities {

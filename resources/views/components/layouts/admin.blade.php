@@ -64,12 +64,25 @@
         </aside>
 
         <div class="flex-1 flex flex-col min-w-0">
-            <header class="sticky top-0 z-30 bg-rosookh-bg/90 backdrop-blur border-b border-rosookh-border px-5 py-4 flex items-center justify-between">
-                <h1 class="font-heading text-lg font-bold text-rosookh-text">{{ $title ?? 'لوحة الإدارة' }}</h1>
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('home') }}" class="btn btn-ghost btn-sm">الموقع</a>
-                    <span class="chip lg:hidden">{{ Auth::user()->name }}</span>
+            <header class="sticky top-0 z-30 bg-rosookh-bg/90 backdrop-blur border-b border-rosookh-border">
+                <div class="px-5 py-4 flex items-center justify-between gap-3">
+                    <h1 class="font-heading text-lg font-bold text-rosookh-text min-w-0 truncate">{{ $title ?? 'لوحة الإدارة' }}</h1>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a href="{{ route('home') }}" class="btn btn-ghost btn-sm">الموقع</a>
+                        <span class="chip lg:hidden max-w-[9rem] overflow-hidden">{{ Auth::user()->name }}</span>
+                    </div>
                 </div>
+
+                {{-- على الجوال تختفي القائمة الجانبية، فنوفّر شريط تنقل أفقي لكل الأقسام --}}
+                <nav class="lg:hidden overflow-x-auto border-t border-rosookh-border/70" aria-label="تنقل لوحة الإدارة">
+                    <div class="flex min-w-max gap-1 px-3 py-2">
+                        @foreach ($adminLinks as [$route, $label])
+                            @php $activeMobile = request()->routeIs($route) || request()->routeIs(str_replace('.index', '.*', $route)); @endphp
+                            <a href="{{ route($route) }}"
+                               class="whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors {{ $activeMobile ? 'border-rosookh-border bg-rosookh-surface text-rosookh-text' : 'border-transparent text-rosookh-sage hover:bg-rosookh-bgDeep' }}">{{ $label }}</a>
+                        @endforeach
+                    </div>
+                </nav>
             </header>
 
             <main class="flex-1 p-5 sm:p-6" role="main">

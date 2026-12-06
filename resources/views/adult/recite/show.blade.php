@@ -233,7 +233,7 @@
                 جيد: <span id="good-count" class="font-bold text-rosookh-primary">0</span> |
                 يحتاج عمل: <span id="needs-work-count" class="font-bold text-rosookh-blush">0</span>
             </p>
-            <div class="flex justify-center gap-3">
+            <div class="flex flex-wrap justify-center gap-3">
                 <button id="save-session" class="btn-primary">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
                     حفظ الجلسة

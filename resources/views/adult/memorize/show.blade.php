@@ -148,7 +148,7 @@
             <h2 class="font-heading text-2xl text-rosookh-text mb-2">أحسنت! أنجزت آيات المهمة</h2>
             <p class="text-rosookh-textMuted mb-2">{{ $planItem->surah->name_ar }} — الآيات {{ $planItem->ayah_start }}–{{ $planItem->ayah_end }} ({{ $ayahs->count() }} آية)</p>
             <p class="text-rosookh-textMuted mb-6">حفظت <span id="session-memorized-count" class="font-bold text-rosookh-leaf">0</span> آية، <span id="session-review-count" class="font-bold text-rosookh-primary">0</span> تحتاج مراجعة</p>
-            <div class="flex justify-center gap-3">
+            <div class="flex flex-wrap justify-center gap-3">
                 <a href="{{ route('adult.recite.show', ['session' => 'new', 'plan_item' => $planItem->id]) }}" class="btn-primary">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
                     ابدأ التسميع
