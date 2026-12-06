@@ -465,6 +465,17 @@ if (root) {
             liveText.textContent = 'سمعناك ✓ — الآية كاملة.';
             rateSlide(pointer.slide);
             say('سمعناك ✓ — اضغط «أنهيت التسميع».');
+
+            // في المهام متعددة الآيات ننتقل للآية التالية تلقائياً
+            if (pointer.slide < slides.length - 1) {
+                window.setTimeout(() => {
+                    pointer.slide += 1;
+                    pointer.word = 0;
+                    showSlide(pointer.slide);
+                    live.done = false;
+                    liveText.textContent = 'كمّل الآية التالية…';
+                }, 1500);
+            }
         };
 
         const acceptToken = (raw) => {
@@ -538,15 +549,17 @@ if (root) {
             return false;
         }
 
+        if (state.currentSlide === -1) showSlide(slide);
+
         state.fallback = recognition;
         state.running = true;
+        window.tilawaPilotStop = () => stop(false);
 
         startBtn.classList.add('hidden');
         stopBtn.classList.remove('hidden');
         lockLegacyMic(true);
         startLive();
         levelWrap.classList.add('hidden');
-        live.lastLoud = Date.now();
         say('المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
 
         return true;
@@ -625,25 +638,25 @@ if (root) {
                 try {
                     if (!state.sdk) state.sdk = await import('@tilawa/core/web');
 
-                    state.tilawa = await Promise.race([
-                        state.sdk.createTilawa({
+                    // مهلة 60 ثانية: نلغي التحميل فعلياً حتى ما يظل يستهلك نت وذاكرة فوق التسميع السريع
+                    const controller = new AbortController();
+                    const abortTimer = window.setTimeout(() => controller.abort(), 60000);
+
+                    try {
+                        state.tilawa = await state.sdk.createTilawa({
                             tier,
                             assetBase,
                             reference: reference || undefined,
+                            signal: controller.signal,
                             onProgress: (progress) => {
                                 const pct = Math.round((progress.fraction || 0) * 100);
                                 barEl.style.width = pct + '%';
                                 say(`نجهّز السماع… ${pct}%`);
                             },
-                        }),
-                        new Promise((resolve, reject) => {
-                            window.setTimeout(() => {
-                                const error = new Error('انتهت مهلة تحميل المحرك.');
-                                error.stage = 'timeout';
-                                reject(error);
-                            }, 60000);
-                        }),
-                    ]);
+                        });
+                    } finally {
+                        window.clearTimeout(abortTimer);
+                    }
 
                     loadError = null;
                     break;
@@ -802,8 +815,17 @@ if (root) {
         window.setTimeout(preloadSdk, 1500);
     }
 
-    startBtn.addEventListener('click', start);
+    // أي خطأ غير متوقع ما يخلي الزر معلّق للأبد
+    startBtn.addEventListener('click', () => {
+        start().catch((error) => {
+            console.error('[tilawa-pilot] start failed', error);
+            progressWrap.classList.add('hidden');
+            startBtn.disabled = false;
+            say('صار خطأ غير متوقع — اضغط المايك مرة ثانية.');
+        });
+    });
     stopBtn.addEventListener('click', () => stop());
+    window.tilawaPilotStop = () => stop(false);
 
     window.addEventListener('pagehide', () => {
         if (state.running) stop();

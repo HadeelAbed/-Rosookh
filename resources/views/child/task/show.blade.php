@@ -60,7 +60,7 @@
             @endif
         </div>
 
-        <div class="grid grid-cols-3 gap-3" id="step-indicators">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3" id="step-indicators">
             <button type="button" class="step-indicator p-4 rounded-xl border-2 bg-white border-rosookh-primary/25" data-step="1">
                 <span class="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-rosookh-secondary text-rosookh-primary">
                     <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 13v-2a8 8 0 1116 0v2M4 13a2 2 0 012-2h1a1 1 0 011 1v4a1 1 0 01-1 1H6a2 2 0 01-2-2v-2zm16 0a2 2 0 00-2-2h-1a1 1 0 00-1 1v4a1 1 0 001 1h1a2 2 0 002-2v-2z"/></svg>
@@ -243,7 +243,7 @@
             <h2 class="text-2xl font-heading text-rosookh-primary mb-1">ممتاز! أنهيت المهمة</h2>
             <p class="text-child-sky text-sm mb-4" id="recap-title">—</p>
 
-            <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+            <div class="grid grid-cols-3 gap-2 mb-4 text-center text-sm sm:text-base">
                 <div class="p-3 rounded-xl bg-rosookh-leaf/10">
                     <p class="text-xl font-bold text-rosookh-leaf" id="recap-perfect">0</p>
                     <p class="text-xs text-rosookh-textMuted">ممتاز</p>
@@ -529,8 +529,8 @@
 
         // التسميع الصوتي يتم بمحرّك Tilawa (resources/js/tilawa-pilot.js):
         // يلتقط الكلام آيةً كلمة بكلمة على الجهاز نفسه بلا خدمات تعرّف خارجية.
-        // هذا مجرّد احتياطي لأن زر الإنهاء ينادي stopMic().
-        function stopMic() {}
+        // زر الإنهاء ينادي stopMic() فيوقف سماع المحرك قبل الحفظ
+        function stopMic() { window.tilawaPilotStop?.(); }
         const ratedCount = document.getElementById('rated-count');
 
         document.querySelectorAll('.recite-rating').forEach(btn => {
