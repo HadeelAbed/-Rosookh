@@ -31,6 +31,7 @@ if (root) {
         tilawa: null,
         session: null,
         mic: null,
+        fallback: null,
         running: false,
         currentSlide: -1,
         mistakes: {},
@@ -439,6 +440,118 @@ if (root) {
         }
     }
 
+    // ===== تسميع سريع احتياطي: تعرّف المتصفح نفسه إذا فشل/تأخر تحميل المحرّك =====
+    function normalizeWord(text) {
+        return (text || '')
+            .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, '')
+            .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+            .replace(/\u0649/g, '\u064A')
+            .replace(/\u0629/g, '\u0647')
+            .replace(/[^\u0621-\u064A\s]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function startFallback() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) return false;
+
+        const slide = Math.max(state.currentSlide, 0);
+        const pointer = { slide, word: 0 };
+
+        const finishSlide = () => {
+            live.done = true;
+            liveText.textContent = 'سمعناك ✓ — الآية كاملة.';
+            rateSlide(pointer.slide);
+            say('سمعناك ✓ — اضغط «أنهيت التسميع».');
+        };
+
+        const acceptToken = (raw) => {
+            const token = normalizeWord(raw);
+            if (!token) return;
+
+            const list = wordsOf(pointer.slide);
+            const words = list.map((span) => normalizeWord(span.textContent));
+
+            for (let look = 0; look < 3; look++) {
+                const index = pointer.word + look;
+                if (index >= words.length) return;
+
+                if (words[index] === token) {
+                    pointer.word = index + 1;
+                    live.lastEvent = Date.now();
+                    markWordsUpTo(pointer.slide, pointer.word);
+
+                    if (pointer.word >= words.length) finishSlide();
+
+                    return;
+                }
+            }
+        };
+
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'ar-SA';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        recognition.onresult = (event) => {
+            let interim = '';
+
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const result = event.results[i];
+                const text = result[0]?.transcript || '';
+
+                if (result.isFinal) {
+                    text.split(/\s+/).forEach(acceptToken);
+                } else {
+                    interim += ' ' + text;
+                }
+            }
+
+            if (interim.trim() && !live.done) {
+                liveText.textContent = 'أنا أسمعك… ' + interim.trim();
+            }
+        };
+
+        recognition.onerror = (event) => {
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                say('الميكروفون محظور. اضغط أيقونة الميكروفون بجانب العنوان واختر «السماح».');
+                stop(false);
+            }
+        };
+
+        recognition.onend = () => {
+            if (!state.running || state.fallback !== recognition) return;
+
+            try {
+                recognition.start();
+            } catch (error) {
+                // تجاهل
+            }
+        };
+
+        try {
+            recognition.start();
+        } catch (error) {
+            return false;
+        }
+
+        state.fallback = recognition;
+        state.running = true;
+
+        startBtn.classList.add('hidden');
+        stopBtn.classList.remove('hidden');
+        lockLegacyMic(true);
+        startLive();
+        levelWrap.classList.add('hidden');
+        live.lastLoud = Date.now();
+        say('المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
+
+        return true;
+    }
+
     async function start() {
         if (state.running) return;
 
@@ -512,16 +625,25 @@ if (root) {
                 try {
                     if (!state.sdk) state.sdk = await import('@tilawa/core/web');
 
-                    state.tilawa = await state.sdk.createTilawa({
-                        tier,
-                        assetBase,
-                        reference: reference || undefined,
-                        onProgress: (progress) => {
-                            const pct = Math.round((progress.fraction || 0) * 100);
-                            barEl.style.width = pct + '%';
-                            say(`نجهّز السماع… ${pct}%`);
-                        },
-                    });
+                    state.tilawa = await Promise.race([
+                        state.sdk.createTilawa({
+                            tier,
+                            assetBase,
+                            reference: reference || undefined,
+                            onProgress: (progress) => {
+                                const pct = Math.round((progress.fraction || 0) * 100);
+                                barEl.style.width = pct + '%';
+                                say(`نجهّز السماع… ${pct}%`);
+                            },
+                        }),
+                        new Promise((resolve, reject) => {
+                            window.setTimeout(() => {
+                                const error = new Error('انتهت مهلة تحميل المحرك.');
+                                error.stage = 'timeout';
+                                reject(error);
+                            }, 60000);
+                        }),
+                    ]);
 
                     loadError = null;
                     break;
@@ -542,6 +664,14 @@ if (root) {
             prepared?.release?.();
             progressWrap.classList.add('hidden');
             startBtn.disabled = false;
+
+            // المحرك الدقيق ما حضر — نكمل بتعرّف المتصفح حتى ما يضيع تسميع الطفل
+            if (startFallback()) {
+                window.__tilawaPilotError = loadError;
+                showDiagnostics('stage: fallback\n' + (loadError?.stage || '-') + ': ' + (loadError?.message || '-'));
+
+                return;
+            }
             window.__tilawaPilotError = loadError;
 
             const detail = [
@@ -610,6 +740,17 @@ if (root) {
         state.running = false;
         stopLive();
 
+        if (state.fallback) {
+            const recognition = state.fallback;
+            state.fallback = null;
+
+            try {
+                recognition.onend = null;
+                recognition.stop();
+            } catch (error) {
+                // تجاهل
+            }
+        }
 
 
         if (state.currentSlide !== -1) rateSlide(state.currentSlide);
