@@ -32,6 +32,7 @@ if (root) {
         session: null,
         mic: null,
         fallback: null,
+        runToken: 0,
         running: false,
         currentSlide: -1,
         mistakes: {},
@@ -526,10 +527,26 @@ if (root) {
             }
         };
 
+        let networkErrors = 0;
+
         recognition.onerror = (event) => {
-            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                say('الميكروفون محظور. اضغط أيقونة الميكروفون بجانب العنوان واختر «السماح».');
+            const reason = event.error || '';
+
+            if (reason === 'not-allowed' || reason === 'service-not-allowed' || reason === 'audio-capture') {
+                say('الميكروفون محظور أو مشغول. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، وسكّر أي تطبيق يستخدم المايك.');
                 stop(false);
+
+                return;
+            }
+
+            // تعرّف المتصفح يحتاج إنترنت؛ إذا تكرر الخطأ نوقف بدل ما يظل يعيد المحاولة بصمت
+            if (reason === 'network') {
+                networkErrors += 1;
+
+                if (networkErrors >= 3) {
+                    say('التسميع السريع ما قدر يتصل بخدمة التعرّف — تأكد من النت أو استخدم المحرك الدقيق، وتقدر تكشف الآية وتقيّمها يدوياً.');
+                    stop(false);
+                }
             }
         };
 
@@ -567,6 +584,9 @@ if (root) {
 
     async function start() {
         if (state.running) return;
+
+        // كل ضغطة بدء لها رقم؛ لو المستخدم ضغط إيقاف أثناء التحميل نلغي البدء القديم
+        const token = ++state.runToken;
 
         const issue = environmentIssue();
         if (issue) {
@@ -678,6 +698,9 @@ if (root) {
             progressWrap.classList.add('hidden');
             startBtn.disabled = false;
 
+            // لو المستخدم أوقف أثناء التحميل، ما نبدأ التسميع السريع
+            if (state.runToken !== token) return;
+
             // المحرك الدقيق ما حضر — نكمل بتعرّف المتصفح حتى ما يضيع تسميع الطفل
             if (startFallback()) {
                 window.__tilawaPilotError = loadError;
@@ -698,6 +721,20 @@ if (root) {
 
             showDiagnostics(detail);
             say('تعذّر تجهيز السماع — ينزّل مرة وحدة (~50 ميجا)، فجرّبه على واي فاي واضغط المايك ثاني. وتقدر تكشف الآية وتقيّمها يدوياً.');
+
+            return;
+        }
+
+        if (state.runToken !== token) {
+            // تم الإيقاف أثناء تحميل المحرك — ما نكمل ولا نفتح المايك
+            try {
+                await state.tilawa?.dispose?.();
+            } catch (error) {
+                // تجاهل
+            }
+            state.tilawa = null;
+            progressWrap.classList.add('hidden');
+            startBtn.disabled = false;
 
             return;
         }
@@ -730,6 +767,19 @@ if (root) {
             return;
         }
 
+        if (state.runToken !== token) {
+            try {
+                await state.mic?.stop();
+            } catch (error) {
+                // تجاهل
+            }
+            state.mic = null;
+            progressWrap.classList.add('hidden');
+            startBtn.disabled = false;
+
+            return;
+        }
+
         state.running = true;
         startBtn.classList.add('hidden');
         stopBtn.classList.remove('hidden');
@@ -750,6 +800,8 @@ if (root) {
     }
 
     async function stop(announce = true) {
+        // يُلغي أي بدء لسا شغّال (تحميل محرك/انتظار مايك)
+        state.runToken += 1;
         state.running = false;
         stopLive();
 

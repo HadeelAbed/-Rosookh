@@ -34,6 +34,12 @@ class SecurityHeaders
             $headers->set('Content-Security-Policy', $this->contentSecurityPolicy());
         }
 
+        // صفحات الحساب ما تبقى مخزنة على الجوال بعد تحديث الموقع (كانت تسبب تجربة نسخة قديمة)
+        if ($request->user() && str_contains((string) $headers->get('Content-Type'), 'text/html')) {
+            $headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+            $headers->set('Pragma', 'no-cache');
+        }
+
         // HSTS يعمل فقط على HTTPS، وإلا يمنع الوصول عبر http أثناء التطوير
         if ($request->isSecure()) {
             $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
