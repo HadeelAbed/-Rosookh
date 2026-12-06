@@ -23,3 +23,6 @@ Thumbs.db
 /storage/backups
 
 /storage/app/installed.lock
+
+# نسخة المرجع بصيغة .dat (الاستضافة تحجب .json)
+public/tilawa/v2/reference/*.dat

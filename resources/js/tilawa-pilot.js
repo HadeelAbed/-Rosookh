@@ -52,32 +52,14 @@ if (root) {
         return Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
     }
 
-    function startMeter(stream, context) {
-        try {
-            const analyser = context.createAnalyser();
-            analyser.fftSize = 1024;
+    // مؤشر المستوى يجي من المحرك نفسه (onLevel بـdBFS) — يشتغل على الجوال بلا AnalyserNode
+    function showLevel(db) {
+        levelWrap.classList.remove('hidden');
 
-            const source = context.createMediaStreamSource(stream);
-            source.connect(analyser);
+        const pct = Math.max(0, Math.min(100, Math.round((Number(db) + 60) * 2)));
+        levelBar.style.width = pct + '%';
 
-            live.wired = [source, analyser];
-            levelWrap.classList.remove('hidden');
-
-            const samples = new Float32Array(analyser.fftSize);
-
-            const tick = () => {
-                const pct = levelOf(analyser, samples);
-                levelBar.style.width = pct + '%';
-
-                if (pct >= 8) live.lastLoud = Date.now();
-
-                live.raf = window.requestAnimationFrame(tick);
-            };
-
-            tick();
-        } catch (error) {
-            console.warn('[tilawa-pilot] level meter unavailable', error);
-        }
+        if (pct >= 8) live.lastLoud = Date.now();
     }
 
     function startLive() {
@@ -421,40 +403,53 @@ if (root) {
         });
     }
 
+    // ملف المرجع محجوب على الاستضافة بصيغة .json، فننزّله بصيغة .dat ونمرّره للمحرك جاهزاً
+    async function loadReference(assetBase) {
+        const url = (assetBase || '/tilawa/v2/') + 'reference/ref-v3.dat';
+
+        const read = async (response) => {
+            try {
+                return await response.json();
+            } catch (error) {
+                return null;
+            }
+        };
+
+        try {
+            if ('caches' in window) {
+                const cache = await caches.open('tilawa-reference-v1');
+                let response = await cache.match(url);
+
+                if (!response) {
+                    response = await fetch(url);
+                    if (!response.ok) return null;
+                    cache.put(url, response.clone()).catch(() => {});
+                }
+
+                return await read(response);
+            }
+
+            const response = await fetch(url);
+
+            return response.ok ? await read(response) : null;
+        } catch (error) {
+            console.warn('[tilawa-pilot] reference unavailable', error);
+
+            return null;
+        }
+    }
+
     async function start() {
         if (state.running) return;
 
-        // سياق الصوت لازم ينشأ داخل نفس ضغطة الزر، وإلا يقعد «معلّق» ويعطي مستوى صفر
-        let gestureContext = null;
-        try {
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            gestureContext = AudioContextClass ? new AudioContextClass() : null;
-            gestureContext?.resume?.().catch(() => {});
-        } catch (error) {
-            gestureContext = null;
-        }
-
-        const closeGesture = () => {
-            try {
-                gestureContext?.close?.();
-            } catch (error) {
-                // تجاهل
-            }
-            gestureContext = null;
-            state.gestureContext = null;
-        };
-        state.gestureContext = gestureContext;
-
         const issue = environmentIssue();
         if (issue) {
-            closeGesture();
             say(issue);
 
             return;
         }
 
         if (await microphoneDenied()) {
-            closeGesture();
             say('الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.');
 
             return;
@@ -471,7 +466,6 @@ if (root) {
             if (!state.sdk) state.sdk = await import('@tilawa/core/web');
             prepared = state.sdk.prepareMicrophone?.() || null;
         } catch (error) {
-            closeGesture();
             progressWrap.classList.add('hidden');
             await microphoneFailed(error);
 
@@ -480,7 +474,6 @@ if (root) {
 
         // نحتفظ بالستريم والسياق لنعرض مستوى الصوت أثناء الاستماع.
         let preparedStream = null;
-        const preparedContext = prepared?.context || null;
 
         // ننتظر إذن الميكروفون فعلياً قبل تنزيل المحرك (وبحد أقصى 20 ثانية)
         if (prepared) {
@@ -498,7 +491,6 @@ if (root) {
                 ]);
             } catch (error) {
                 prepared.release?.();
-                closeGesture();
                 progressWrap.classList.add('hidden');
                 startBtn.disabled = false;
                 await microphoneFailed(error);
@@ -511,7 +503,9 @@ if (root) {
 
         // جرّب الطبقة المطلوبة، وإذا فشلت جرّب النسخة المصغّرة (25MB) — أحياناً حجم 68MB هو المشكلة.
         const requestedTier = root.dataset.tier || 'auto';
+        const assetBase = root.dataset.assetBase || '/tilawa/v2/';
         const tiers = requestedTier === 'lite' ? ['lite'] : [requestedTier, 'lite'];
+        const reference = await loadReference(assetBase);
 
         for (const tier of tiers) {
             for (let attempt = 1; attempt <= 2; attempt++) {
@@ -520,7 +514,8 @@ if (root) {
 
                     state.tilawa = await state.sdk.createTilawa({
                         tier,
-                        assetBase: root.dataset.assetBase || undefined,
+                        assetBase,
+                        reference: reference || undefined,
                         onProgress: (progress) => {
                             const pct = Math.round((progress.fraction || 0) * 100);
                             barEl.style.width = pct + '%';
@@ -545,7 +540,6 @@ if (root) {
 
         if (loadError) {
             prepared?.release?.();
-            closeGesture();
             progressWrap.classList.add('hidden');
             startBtn.disabled = false;
             window.__tilawaPilotError = loadError;
@@ -581,7 +575,10 @@ if (root) {
         session.subscribe(handleEvent);
 
         try {
-            state.mic = await state.tilawa.listen(session, prepared ? { prepared } : undefined);
+            state.mic = await state.tilawa.listen(session, {
+                ...(prepared ? { prepared } : {}),
+                onLevel: showLevel,
+            });
             prepared = null;
         } catch (error) {
             prepared?.release?.();
@@ -596,19 +593,9 @@ if (root) {
         lockLegacyMic(true);
         startLive();
 
+        levelWrap.classList.remove('hidden');
+
         if (preparedStream) {
-            // مؤشر المستوى: نستخدم سياق الضغطة لأنه مضمون إنه شغال
-            const meterContext = preparedContext || gestureContext;
-
-            try {
-                await meterContext?.resume?.();
-            } catch (error) {
-                // تجاهل
-            }
-
-            if (meterContext) startMeter(preparedStream, meterContext);
-            else gestureContext?.close?.().catch?.(() => {});
-
             // على الجوال ينقطع المايك أحياناً (مكالمة/تطبيق ثاني) — نوضّح السبب بدل سكوت
             preparedStream.getAudioTracks?.()[0]?.addEventListener('ended', () => {
                 if (!state.running) return;
@@ -623,12 +610,7 @@ if (root) {
         state.running = false;
         stopLive();
 
-        try {
-            await state.gestureContext?.close?.();
-        } catch (error) {
-            // تجاهل
-        }
-        state.gestureContext = null;
+
 
         if (state.currentSlide !== -1) rateSlide(state.currentSlide);
 
