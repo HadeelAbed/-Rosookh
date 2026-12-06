@@ -172,6 +172,36 @@ def generate_with_retry(key: str, model: str, prompt: str, label: str, attempts:
     raise last or RuntimeError("فشل غير معروف")
 
 
+DATA_FILE = ROOT / "database" / "data" / "surah-stories.json"
+
+
+def scene_text(surah: str, index: int) -> str:
+    """نص مشهد من ملف الحكايات (لبناء prompt تلقائي)."""
+    try:
+        stories = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        data = stories.get(surah) or {}
+        lines = [ln.strip() for ln in (data.get("story") or "").splitlines() if ln.strip()]
+        if 1 <= index <= len(lines):
+            return lines[index - 1]
+    except Exception:
+        pass
+    return ""
+
+
+def build_prompt(key_name: str) -> str:
+    """prompt تلقائي للمشاهد غير المعرّفة في PROMPTS."""
+    surah, idx = key_name.split("-")
+    text = scene_text(surah, int(idx))
+    base = (
+        f"A warm children's picture-book illustration for a story about Surah number {surah}. "
+        f"Scene: {text} "
+        f"Characters: Salem, a 7-year-old Arab boy with short dark hair, big brown eyes, a cream thobe and a small teal vest; "
+        f"and his elderly grandfather with a short white beard, a white ghutra headdress and a brown robe. "
+        f"Soft rounded shapes, gentle gradients, clean simple background, no text, no lettering, 16:9, kid-friendly, calm and hopeful."
+    )
+    return base
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="توليد صور مشاهد الحكايات")
     parser.add_argument("--model", default=DEFAULT_MODEL)
@@ -183,7 +213,17 @@ def main() -> int:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     key = read_key()
 
-    keys = sorted(PROMPTS)
+    # كل المشاهد من ملف الحكايات + المعرّفة في PROMPTS
+    all_keys = set(PROMPTS)
+    try:
+        stories = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        for num, data in stories.items():
+            n = len([ln for ln in (data.get("story") or "").splitlines() if ln.strip()])
+            for i in range(1, n + 1):
+                all_keys.add(f"{num}-{i}")
+    except Exception:
+        pass
+    keys = sorted(all_keys, key=lambda k: (int(k.split("-")[0]), int(k.split("-")[1])))
     if args.surah:
         keys = [k for k in keys if k.split("-")[0] == str(args.surah)]
     if args.only:
@@ -197,7 +237,8 @@ def main() -> int:
             continue
 
         try:
-            raw = generate_with_retry(key, args.model, PROMPTS[key_name], target.name)
+            prompt = PROMPTS.get(key_name) or build_prompt(key_name)
+            raw = generate_with_retry(key, args.model, prompt, target.name)
             target.write_bytes(raw)
             made += 1
             print(f"[ok] {target.name} ({len(raw) // 1024} KB)", flush=True)

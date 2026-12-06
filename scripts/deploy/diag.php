@@ -122,6 +122,7 @@ if ($action === 'cli') {
         'ayahs' => ['db:seed', ['--class' => AyahSeeder::class, '--force' => true]],
         'audio' => ['db:seed', ['--class' => AudioFileSeeder::class, '--force' => true]],
         'stories' => ['quran:import-kids-content', []],
+        'stories-only' => ['quran:import-kids-content', ['--stories' => true]],
         'stories-force' => ['quran:import-kids-content', ['--force' => true]],
         'link' => ['storage:link', []],
         'config' => ['config:cache', []],

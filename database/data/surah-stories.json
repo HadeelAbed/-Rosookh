@@ -57,7 +57,13 @@
                 "meaning": "السحاب الممطر"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "79": {
         "tagline": "من يملك القلوب والأرواح",
@@ -81,7 +87,13 @@
                 "meaning": "تتطهّر من الشرك والذنوب"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "80": {
         "tagline": "الضعيف ليس صغيراً عند الله",
@@ -105,7 +117,13 @@
                 "meaning": "الكثير المال"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "excited, cheerful, bright",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "81": {
         "tagline": "يوم تُكوَّر الشمس",
@@ -129,7 +147,13 @@
                 "meaning": "أدبر وأظلم"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "82": {
         "tagline": "كل كلمة تُكتب",
@@ -153,7 +177,13 @@
                 "meaning": "التمحّض في طاعة الله"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "83": {
         "tagline": "من يظلم بالميزان",
@@ -177,7 +207,13 @@
                 "meaning": "لاعبه وذكّره بالحق"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "excited, cheerful, bright",
+            "3": "excited, cheerful, bright",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "84": {
         "tagline": "كتاب يؤخذ بيمين أو شمال",
@@ -201,7 +237,13 @@
                 "meaning": "هلاكاً ودعاءً بالويل"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "85": {
         "tagline": "الثبات على الإيمان",
@@ -225,7 +267,13 @@
                 "meaning": "الاختبار والضغط على الناس ليتركوا دينهم"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "86": {
         "tagline": "النجم الذي يثقب الليل",
@@ -249,7 +297,13 @@
                 "meaning": "لا يعجزه شيء"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "87": {
         "tagline": "سبّح اسم ربك الأعلى",
@@ -273,7 +327,13 @@
                 "meaning": "تطهّر من الشرك والذنوب"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "88": {
         "tagline": "يوم يغشى الناس",
@@ -297,7 +357,13 @@
                 "meaning": "رجوعهم إلى ربهم"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "89": {
         "tagline": "لا تنسَ اليتيم والمسكين",
@@ -321,7 +387,12 @@
                 "meaning": "الذي لا يجد ما يكفيه"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "warm closing, soft, hopeful"
+        }
     },
     "90": {
         "tagline": "مكة البلد الأمين",
@@ -345,7 +416,13 @@
                 "meaning": "الطريق الصعب إلى الجنة"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "excited, cheerful, bright",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "91": {
         "tagline": "طاعة الله مع العقل",
@@ -369,7 +446,13 @@
                 "meaning": "قتلوها وقطعوا أرجلها"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "92": {
         "tagline": "العطاء مفتاح الطريق",
@@ -393,7 +476,13 @@
                 "meaning": "طريق المشقة والعقوبة"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "93": {
         "tagline": "أحسن إليك فاحمد",
@@ -417,7 +506,13 @@
                 "meaning": "فقيراً قليل المال"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "94": {
         "tagline": "مع العسر يسر",
@@ -441,7 +536,15 @@
                 "meaning": "الشدة والضيق"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm teaching tone, gentle, steady",
+            "6": "warm closing, soft, hopeful"
+        }
     },
     "95": {
         "tagline": "خلقنا الله في أحسن صورة",
@@ -465,7 +568,13 @@
                 "meaning": "ثواب لا ينقطع ولا يُعدّ"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "96": {
         "tagline": "أول ما نزل من القرآن",
@@ -489,7 +598,13 @@
                 "meaning": "تجاوز الحدّ وتجبّر"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "97": {
         "tagline": "ليلة أنزل الله فيها القرآن",
@@ -513,7 +628,14 @@
                 "meaning": "أمان وسلامة حتى طلوع الفجر"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "98": {
         "tagline": "البينة: بيان الحق",
@@ -537,7 +659,13 @@
                 "meaning": "الخلق والكائنات"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm closing, soft, hopeful"
+        }
     },
     "99": {
         "tagline": "الأرض ستشهد على أعمالنا",
@@ -561,7 +689,14 @@
                 "meaning": "أصغر وزن ممكن"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "curious question, wondering, warm answer",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "100": {
         "tagline": "قسم بالخيل وتنبيه للقلب",
@@ -585,7 +720,14 @@
                 "meaning": "كثير الجحود للنعمة"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "101": {
         "tagline": "يوم تُوزن فيه الأعمال",
@@ -609,7 +751,14 @@
                 "meaning": "حياة يرضاها صاحبها"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "102": {
         "tagline": "الكثرة ليست مقياساً",
@@ -633,7 +782,14 @@
                 "meaning": "العلم الذي لا شك فيه"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "103": {
         "tagline": "قسم بالزمن: كيف لا نخسر؟",
@@ -697,7 +853,14 @@
                 "meaning": "النار التي تحطّم ما فيها"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "105": {
         "tagline": "كيف حمى الله بيته من جيش الفيل؟",
@@ -881,7 +1044,14 @@
                 "meaning": "ما نتعبّد به الله"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "warm teaching tone, gentle, steady",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "warm teaching tone, gentle, steady",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "110": {
         "tagline": "يوم فتح مكة",
@@ -941,7 +1111,14 @@
                 "meaning": "التي تحمل الشوك لتؤذي به"
             }
         ],
-        "source": "إعداد فريق رُسوخ"
+        "source": "إعداد فريق رُسوخ",
+        "performance": {
+            "1": "gentle storytelling opening, warm, slow",
+            "2": "curious question, wondering, warm answer",
+            "3": "warm teaching tone, gentle, steady",
+            "4": "curious question, wondering, warm answer",
+            "5": "warm closing, soft, hopeful"
+        }
     },
     "112": {
         "tagline": "سورة تعدل ثلث القرآن",
