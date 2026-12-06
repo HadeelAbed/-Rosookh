@@ -41,7 +41,7 @@ if (root) {
     }
 
     // مؤشر حي: مستوى صوت المايك + متابعة آخر حدث، حتى يكون واضح هل بنلقط صوت ولا لا.
-    const live = { raf: null, wired: [], watchdog: null, lastLoud: 0, lastEvent: 0 };
+    const live = { raf: null, wired: [], watchdog: null, lastLoud: 0, lastEvent: 0, done: false };
 
     function levelOf(analyser, samples) {
         analyser.getFloatTimeDomainData(samples);
@@ -86,17 +86,19 @@ if (root) {
         levelBar.style.width = '0%';
         live.lastEvent = Date.now();
         live.lastLoud = 0;
+        live.done = false;
         liveText.textContent = 'أنا أسمعك… اقرأ بصوت واضح.';
 
         live.watchdog = window.setInterval(() => {
-            if (!state.running) return;
+            if (!state.running || live.done) return;
 
             const now = Date.now();
 
+            // بدون مؤشر صوت: نعتمد على أحداث المحرك حتى ما نطفي القارئ اللي عم يتلا
             if (!live.lastLoud) {
-                if (now - live.lastEvent > 9000) {
-                    liveText.textContent = 'ما وصلنا أي صوت من المايك — تأكد أنه مفتوح ومش مكتوم.';
-                }
+                liveText.textContent = now - live.lastEvent > 9000
+                    ? 'ما وصلنا أي صوت من المايك — تأكد أنه مفتوح ومش مكتوم.'
+                    : 'أنا أسمعك… كمّل التلاوة.';
 
                 return;
             }
@@ -239,20 +241,27 @@ if (root) {
         }
     }
 
-    // فحص بديهي قبل تنزيل 68MB: نوضّح للمستخدم ليش ما رح يشتغل بدل رسالة مبهمة.
+    // فحص بديهي قبل تنزيل المحرك: نوضّح للمستخدم ليش ما رح يشتغل بدل رسالة مبهمة.
     function environmentIssue() {
+        const ua = navigator.userAgent || '';
+
+        // متصفحات التطبيقات (واتساب/فيسبوك/إنستغرام…) ما تسمح بالمايك أصلاً
+        if (/FBAN|FBAV|FBIOS|Instagram|Line\/|WhatsApp|Twitter|Snapchat|MicroMessenger|;\s*wv\)/i.test(ua)) {
+            return 'افتح رُسوخ من متصفح الجوال نفسه (Safari أو Chrome) — المتصفح اللي جوات واتساب/فيسبوك ما يسمح بالمايك.';
+        }
+
         if (!window.isSecureContext) {
             return 'لازم تفتح الصفحة عبر https أو localhost حتى يسمح المتصفح بالميكروفون.';
         }
 
         if (typeof BigInt64Array === 'undefined') {
-            return 'المتصفح قديم ولا يدعم تشغيل المحرك — استخدم Chrome أو Edge حديث.';
+            return 'المتصفح قديم ولا يدعم تشغيل المحرك — استخدم Chrome حديث أو Safari على iOS 16.4 أو أحدث.';
         }
 
         try {
             const simd = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
             if (!WebAssembly.validate(simd)) {
-                return 'المتصفح ما يدعم WebAssembly SIMD المطلوب للمحرك — استخدم Chrome أو Edge حديث.';
+                return 'المتصفح ما يدعم WebAssembly SIMD المطلوب للمحرك — استخدم Chrome حديث أو Safari على iOS 16.4 أو أحدث.';
             }
         } catch (error) {
             return 'المتصفح ما يدعم WebAssembly المطلوب للمحرك.';
@@ -340,6 +349,13 @@ if (root) {
 
         showSlide(index);
         markWordsUpTo(index, expected.word);
+
+        const wordsInAyah = wordsOf(index).length;
+        if (index === slides.length - 1 && Number(expected.word) >= wordsInAyah) {
+            live.done = true;
+            liveText.textContent = 'سمعناك ✓ — الآية كاملة.';
+            say('سمعناك ✓ — اضغط «أنهيت التسميع».');
+        }
     }
 
     function handleChecker(event) {
@@ -408,14 +424,37 @@ if (root) {
     async function start() {
         if (state.running) return;
 
+        // سياق الصوت لازم ينشأ داخل نفس ضغطة الزر، وإلا يقعد «معلّق» ويعطي مستوى صفر
+        let gestureContext = null;
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            gestureContext = AudioContextClass ? new AudioContextClass() : null;
+            gestureContext?.resume?.().catch(() => {});
+        } catch (error) {
+            gestureContext = null;
+        }
+
+        const closeGesture = () => {
+            try {
+                gestureContext?.close?.();
+            } catch (error) {
+                // تجاهل
+            }
+            gestureContext = null;
+            state.gestureContext = null;
+        };
+        state.gestureContext = gestureContext;
+
         const issue = environmentIssue();
         if (issue) {
+            closeGesture();
             say(issue);
 
             return;
         }
 
         if (await microphoneDenied()) {
+            closeGesture();
             say('الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.');
 
             return;
@@ -432,6 +471,7 @@ if (root) {
             if (!state.sdk) state.sdk = await import('@tilawa/core/web');
             prepared = state.sdk.prepareMicrophone?.() || null;
         } catch (error) {
+            closeGesture();
             progressWrap.classList.add('hidden');
             await microphoneFailed(error);
 
@@ -458,6 +498,7 @@ if (root) {
                 ]);
             } catch (error) {
                 prepared.release?.();
+                closeGesture();
                 progressWrap.classList.add('hidden');
                 startBtn.disabled = false;
                 await microphoneFailed(error);
@@ -504,6 +545,7 @@ if (root) {
 
         if (loadError) {
             prepared?.release?.();
+            closeGesture();
             progressWrap.classList.add('hidden');
             startBtn.disabled = false;
             window.__tilawaPilotError = loadError;
@@ -518,7 +560,7 @@ if (root) {
             ].join('\n');
 
             showDiagnostics(detail);
-            say('ما قدرنا نحمّل المحرك. جرّب مرة ثانية، أو ابعت التشخيص الظاهر تحت — تقدر تكمل بتقييم الآيات يدوياً.');
+            say('تعذّر تجهيز السماع — ينزّل مرة وحدة (~50 ميجا)، فجرّبه على واي فاي واضغط المايك ثاني. وتقدر تكشف الآية وتقيّمها يدوياً.');
 
             return;
         }
@@ -554,14 +596,39 @@ if (root) {
         lockLegacyMic(true);
         startLive();
 
-        if (preparedStream && preparedContext) {
-            startMeter(preparedStream, preparedContext);
+        if (preparedStream) {
+            // مؤشر المستوى: نستخدم سياق الضغطة لأنه مضمون إنه شغال
+            const meterContext = preparedContext || gestureContext;
+
+            try {
+                await meterContext?.resume?.();
+            } catch (error) {
+                // تجاهل
+            }
+
+            if (meterContext) startMeter(preparedStream, meterContext);
+            else gestureContext?.close?.().catch?.(() => {});
+
+            // على الجوال ينقطع المايك أحياناً (مكالمة/تطبيق ثاني) — نوضّح السبب بدل سكوت
+            preparedStream.getAudioTracks?.()[0]?.addEventListener('ended', () => {
+                if (!state.running) return;
+
+                say('انقطع اتصال المايك — اضغط المايك من جديد.');
+                stop(false);
+            });
         }
     }
 
     async function stop(announce = true) {
         state.running = false;
         stopLive();
+
+        try {
+            await state.gestureContext?.close?.();
+        } catch (error) {
+            // تجاهل
+        }
+        state.gestureContext = null;
 
         if (state.currentSlide !== -1) rateSlide(state.currentSlide);
 
