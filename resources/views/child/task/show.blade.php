@@ -167,6 +167,20 @@
 
                 <div id="mic-support" class="hidden mb-4 rounded-xl border-2 border-rosookh-primary/30 bg-rosookh-secondary p-3 text-sm text-rosookh-primary"></div>
 
+                {{-- اختبار الميكروفون: يفصل بين مشكلة الإذن/الجهاز ومشكلة محرك التعرّف --}}
+                <div class="mb-4 rounded-xl border-2 border-child-sky/30 bg-white p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm text-rosookh-text">المايك ما يشتغل؟ اختبره أولاً</p>
+                        <button id="mic-test" type="button" class="btn btn-secondary btn-sm">اختبار الميكروفون (5 ثوان)</button>
+                    </div>
+                    <div id="mic-level-wrap" class="hidden mt-3 h-2 w-full overflow-hidden rounded-full bg-rosookh-primary/15">
+                        <div id="mic-level" class="h-full w-0 rounded-full bg-rosookh-leaf transition-[width] duration-100"></div>
+                    </div>
+                    <p id="mic-test-result" class="mt-2 text-xs text-rosookh-textMuted"></p>
+                    <pre id="mic-diag" dir="ltr" class="mt-2 hidden max-h-32 overflow-auto rounded-lg bg-rosookh-surface p-2 text-left text-[0.65rem] leading-5 text-rosookh-textMuted"></pre>
+                    <button id="mic-diag-copy" type="button" class="mt-2 hidden rounded-lg border border-rosookh-border px-2 py-1 text-[0.65rem] text-rosookh-textMuted">نسخ التشخيص</button>
+                </div>
+
                 <div class="bg-rosookh-secondary rounded-2xl p-4 mb-4 text-center">
                     <div class="flex items-center justify-center gap-4">
                         <button id="recite-mic" type="button" class="w-16 h-16 rounded-full bg-rosookh-primary text-white flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95" aria-label="ابدأ التسميع بالميكروفون">
@@ -537,6 +551,9 @@
         let restartFailures = 0;
         let interimConsumed = new Map();
         let lastHeardAt = Date.now();
+        // بعض أجهزة أندرويد ما تدعم ar-SA وتقبل ar — نجرّبها مرة واحدة قبل الاستسلام
+        let recognitionLang = 'ar-SA';
+        let languageRetried = false;
 
         Object.keys(boxByIndex).forEach(key => {
             const box = boxByIndex[key];
@@ -743,12 +760,194 @@
             return used;
         }
 
-        function startMic() {
-            if (!SR || listening || allRecited) return;
-            listening = true;
-            restartFailures = 0;
+        // ===== تشخيص الميكروفون على الجوال =====
+        const micDiagBox = document.getElementById('mic-diag');
+        const micDiagCopy = document.getElementById('mic-diag-copy');
+        const micTestBtn = document.getElementById('mic-test');
+        const micTestResult = document.getElementById('mic-test-result');
+        const micLevelWrap = document.getElementById('mic-level-wrap');
+        const micLevelBar = document.getElementById('mic-level');
+        const micDiagLines = [];
+
+        // أسباب معروفة على الجوال: متصفح داخل تطبيق، أو خدمة تعرّف غير متوفرة، أو إذن محظور.
+        function micEnvironmentHint() {
+            const ua = navigator.userAgent || '';
+
+            if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|WhatsApp|Snapchat|TikTok|MicroMessenger/i.test(ua)) {
+                return 'أنت تفتح الصفحة داخل تطبيق (واتساب/فيسبوك/إنستغرام). افتح الرابط في Chrome (أندرويد) أو Safari (آيفون) حتى يعمل المايك.';
+            }
+
+            if (!window.isSecureContext) {
+                return 'الصفحة لازم تُفتح عبر https حتى يسمح المتصفح بالميكروفون.';
+            }
+
+            return '';
+        }
+
+        function showDiagnostics(extra) {
+            micDiagLines.push(extra);
+            micDiagBox.textContent = micDiagLines.join('\n');
+            micDiagBox.classList.remove('hidden');
+            micDiagCopy.classList.remove('hidden');
+        }
+
+        micDiagCopy.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(micDiagBox.textContent);
+                micDiagCopy.textContent = 'تم النسخ ✓';
+            } catch (error) {
+                micDiagCopy.textContent = 'حدّد النص وانسخه يدوياً';
+            }
+        });
+
+        function withTimeout(promise, ms, message) {
+            return Promise.race([
+                promise,
+                new Promise((resolve, reject) => {
+                    setTimeout(() => reject(Object.assign(new Error(message), { name: 'TimeoutError' })), ms);
+                }),
+            ]);
+        }
+
+        function micErrorMessage(error) {
+            const name = error?.name || '';
+
+            if (name === 'TimeoutError') {
+                return 'المتصفح لسا ينتظر إذن الميكروفون — اضغط «السماح» في النافذة اللي فوق، وبعدين جرّب من جديد.';
+            }
+            if (name === 'NotAllowedError' || name === 'SecurityError') {
+                return 'الميكروفون محظور لهذا الموقع. اضغط أيقونة القفل بجانب العنوان، اختر «السماح» للميكروفون، ثم أعد المحاولة.';
+            }
+            if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+                return 'ما لقينا ميكروفون على هذا الجهاز.';
+            }
+            if (name === 'NotReadableError' || name === 'TrackStartError') {
+                return 'الميكروفون مستخدم من تطبيق آخر (مكالمة مثلاً). سكّر التطبيق الآخر وجرّب من جديد.';
+            }
+
+            return 'ما قدرنا نفتح الميكروفون (' + (name || 'سبب غير معروف') + ').';
+        }
+
+        // اختبار 5 ثوانٍ بلا محرك التعرّف: يثبت هل الصوت يوصل من المايك أم لا.
+        let micTesting = false;
+
+        micTestBtn.addEventListener('click', async () => {
+            if (micTesting) return;
+            if (!navigator.mediaDevices?.getUserMedia) {
+                micTestResult.textContent = 'هذا المتصفح ما يدعم الوصول للميكروفون. افتح الصفحة في Chrome أو Safari.';
+                showDiagnostics('getUserMedia: غير متاح');
+                return;
+            }
+
+            micTesting = true;
+            micTestBtn.disabled = true;
+            micTestResult.textContent = 'نختبر… اتكلم بصوت عادي 5 ثوان.';
+
+            const request = navigator.mediaDevices.getUserMedia({ audio: true });
+            let stream = null;
+            let context = null;
+
+            try {
+                stream = await withTimeout(request, 20000, 'انتهت مهلة إذن الميكروفون');
+                context = new (window.AudioContext || window.webkitAudioContext)();
+                await context.resume?.();
+            } catch (error) {
+                request.then((late) => late.getTracks().forEach((track) => track.stop())).catch(() => {});
+                micTestResult.textContent = micErrorMessage(error);
+                showDiagnostics(['stage: mic-test', 'name: ' + (error?.name || '-'), 'message: ' + (error?.message || '-')].join('\n'));
+                micTesting = false;
+                micTestBtn.disabled = false;
+                return;
+            }
+
+            const analyser = context.createAnalyser();
+            analyser.fftSize = 1024;
+
+            const source = context.createMediaStreamSource(stream);
+            source.connect(analyser);
+
+            const samples = new Float32Array(analyser.fftSize);
+            const startedAt = Date.now();
+            let peak = 0;
+            let raf = null;
+
+            micLevelWrap.classList.remove('hidden');
+
+            const tick = () => {
+                analyser.getFloatTimeDomainData(samples);
+                let sum = 0;
+                for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+                const pct = Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
+                peak = Math.max(peak, pct);
+                micLevelBar.style.width = pct + '%';
+
+                if (Date.now() - startedAt < 5000) {
+                    raf = requestAnimationFrame(tick);
+                }
+            };
+
+            tick();
+
+            setTimeout(async () => {
+                cancelAnimationFrame(raf);
+
+                try {
+                    source.disconnect();
+                    analyser.disconnect();
+                } catch (error) {
+                    // تم الفصل
+                }
+
+                stream.getTracks().forEach((track) => track.stop());
+                await context.close?.();
+
+                micLevelBar.style.width = '0%';
+                micLevelWrap.classList.add('hidden');
+                micTestBtn.disabled = false;
+                micTesting = false;
+
+                micTestResult.textContent = peak >= 10
+                    ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). ارجع واضغط زر المايك الكبير وابدأ التسميع.'
+                    : 'الميكروفون مفتوح بس ما وصلنا صوت — تأكد أنه مش مكتوم أو اختر مايك ثاني من إعدادات الجهاز.';
+
+                showDiagnostics(['stage: mic-test', 'peak: ' + peak + '%', 'secure: ' + window.isSecureContext, 'ua: ' + navigator.userAgent].join('\n'));
+            }, 5100);
+        });
+
+        // طلب إذن الميكروفون صراحةً قبل محرك التعرّف: أخطاء الإذن/الجهاز
+        // هنا مفهومة، أما محرك التعرّف فيرجع على الجوال أخطاء غامضة أو لا شيء.
+        let micPriming = false;
+
+        async function startMic() {
+            if (!SR || listening || allRecited || micPriming) return;
+
+            const hint = micEnvironmentHint();
+            if (hint) {
+                showMicAlert(hint);
+                showDiagnostics(['stage: environment', 'ua: ' + navigator.userAgent].join('\n'));
+            }
+
+            micPriming = true;
             micAlert.classList.add('hidden');
 
+            if (navigator.mediaDevices?.getUserMedia) {
+                try {
+                    const stream = await withTimeout(navigator.mediaDevices.getUserMedia({ audio: true }), 15000, 'انتهت مهلة إذن الميكروفون');
+                    stream.getTracks().forEach((track) => track.stop());
+                } catch (error) {
+                    micPriming = false;
+                    showMicAlert(micErrorMessage(error));
+                    showDiagnostics(['stage: permission', 'name: ' + (error?.name || '-'), 'ua: ' + navigator.userAgent].join('\n'));
+                    micState.textContent = 'الميكروفون غير متاح';
+                    return;
+                }
+            }
+
+            micPriming = false;
+            if (listening) return;
+
+            listening = true;
+            restartFailures = 0;
             bootRecognition();
         }
 
@@ -772,7 +971,7 @@
 
             const engine = new SR();
             recognition = engine;
-            engine.lang = 'ar-SA';
+            engine.lang = recognitionLang;
             engine.continuous = true;
             engine.interimResults = true;
             engine.maxAlternatives = 1;
@@ -785,8 +984,7 @@
                 interimConsumed = new Map();
 
                 micState.textContent = 'أنا أسمعك… اتلُ الآية بصوت واضح 🎤';
-                micBtn.classList.remove('bg-rosookh-primary');
-                micBtn.classList.add('bg-rosookh-primary');
+                micBtn.classList.add('ring-4', 'ring-rosookh-leaf/40');
             };
 
             engine.onresult = (event) => {
@@ -830,13 +1028,25 @@
                     showMicAlert('لم يُعثر على ميكروفون. تأكد أن المايك يعمل وغير مستخدم من تطبيق آخر.');
                     stopMic();
                 } else if (event.error === 'language-not-supported') {
-                    showMicAlert('هذا المتصفح/الجهاز لا يدعم التعرف على Arabic. استخدم Chrome على Android أو جهاز كمبيوتر (Chrome/Edge).');
+                    if (!languageRetried) {
+                        // جرّب لغة أعم (ar) بدل ar-SA
+                        languageRetried = true;
+                        recognitionLang = 'ar';
+                        micState.textContent = 'أنا أسمعك…';
+                        scheduleRecognitionRestart();
+
+                        return;
+                    }
+
+                    showMicAlert('هذا المتصفح/الجهاز لا يدعم التعرف على العربية. استخدم Chrome على أندرويد أو Safari على آيفون.');
+                    showDiagnostics(['stage: recognition', 'error: language-not-supported', 'ua: ' + navigator.userAgent].join('\n'));
                     stopMic();
                 } else if (event.error === 'network') {
                     showMicAlert('خدمة التعرف على الصوت غير متاحة. تأكد من الإنترنت واستخدم Chrome.');
                     stopMic();
                 } else {
-                    showMicAlert('تعذّر تشغيل الميكروفون (' + event.error + '). جرّب Chrome على Android/كمبيوتر.');
+                    showMicAlert('تعذّر تشغيل التعرّف على الصوت (' + event.error + ').');
+                    showDiagnostics(['stage: recognition', 'error: ' + event.error, 'ua: ' + navigator.userAgent].join('\n'));
                 }
             };
 
@@ -898,8 +1108,7 @@
                 recognition = null;
             }
 
-            micBtn.classList.remove('bg-rosookh-primary');
-            micBtn.classList.add('bg-rosookh-primary');
+            micBtn.classList.remove('ring-4', 'ring-rosookh-leaf/40');
 
             if (!allRecited) {
                 micState.textContent = 'اضغط المايك للبدء';
@@ -912,6 +1121,12 @@
             micBtn.disabled = true;
             micBtn.classList.add('opacity-40');
             micState.textContent = 'الميكروفون غير متاح في هذا المتصفح';
+
+            if (micEnvironmentHint()) {
+                showMicAlert(micEnvironmentHint());
+            }
+
+            showDiagnostics(['stage: environment', 'recognition-api: غير متاح', 'secure: ' + window.isSecureContext, 'ua: ' + navigator.userAgent].join('\n'));
         }
 
         micBtn.addEventListener('click', () => {
