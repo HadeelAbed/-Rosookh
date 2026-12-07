@@ -455,6 +455,8 @@ if (root) {
             .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
             .replace(/\u0649/g, '\u064A')
             .replace(/\u0629/g, '\u0647')
+            .replace(/\u06CC/g, '\u064A')
+            .replace(/\u06A9/g, '\u0643')
             .replace(/[^\u0621-\u064A\s]/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
@@ -465,6 +467,56 @@ if (root) {
         const coarse = window.matchMedia?.('(pointer: coarse)')?.matches === true;
 
         return coarse || window.innerWidth < 900;
+    }
+
+    function levenshtein(a, b) {
+        const m = a.length;
+        const n = b.length;
+
+        if (!m) return n;
+        if (!n) return m;
+
+        let previous = Array.from({ length: n + 1 }, (_, i) => i);
+
+        for (let i = 1; i <= m; i++) {
+            const current = [i];
+
+            for (let j = 1; j <= n; j++) {
+                current[j] = Math.min(
+                    previous[j] + 1,
+                    current[j - 1] + 1,
+                    previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+                );
+            }
+
+            previous = current;
+        }
+
+        return previous[n];
+    }
+
+    // تعرّف المتصفح يكتب الكلمة بصيغة قريبة لا مطابقة (حركات، مدّ، همزات):
+    // نقبل التشابه القريب، وإلا ما تُحسب ولا كلمة صحيحة.
+    function wordsMatch(heard, expected) {
+        if (!heard || !expected) return false;
+        if (heard === expected) return true;
+        if (expected.length < 3) return false;
+
+        const allowed = expected.length >= 6 ? 2 : 1;
+
+        if (levenshtein(heard, expected) <= allowed) return true;
+
+        // تكتب بلا حروف المدّ: «مالك» ↔ «ملك»، «سليمان» ↔ «سليمن»
+        if (expected.length >= 4) {
+            const strip = (w) => w.replace(/[اوي]/g, '');
+            const a = strip(heard);
+            const b = strip(expected);
+
+            if (a && a === b) return true;
+            if (a.length >= 4 && b.length >= 4 && levenshtein(a, b) <= 1) return true;
+        }
+
+        return false;
     }
 
     function startFallback(fast = false) {
@@ -506,11 +558,11 @@ if (root) {
             const list = wordsOf(pointer.slide);
             const words = list.map((span) => normalizeWord(span.textContent));
 
-            for (let look = 0; look < 3; look++) {
+            for (let look = 0; look < 5; look++) {
                 const index = pointer.word + look;
                 if (index >= words.length) return;
 
-                if (words[index] === clean) {
+                if (wordsMatch(clean, words[index])) {
                     pointer.word = index + 1;
                     live.lastEvent = Date.now();
                     lastAcceptedAt = Date.now();
