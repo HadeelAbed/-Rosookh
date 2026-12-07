@@ -126,7 +126,7 @@
             {{-- تسميع مباشر على الصفحة: المايك فوق الآيات نفسها --}}
             <div class="sticky top-16 z-30 bg-rosookh-bg/95 backdrop-blur px-4 py-3 border-b border-rosookh-border">
                 <div class="flex flex-wrap items-center gap-2">
-                    <button id="inline-mic" type="button" class="btn-primary btn-sm">
+                    <button id="inline-mic" type="button" class="btn-primary btn-sm" aria-label="ابدأ التسميع الدقيق">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.5a5.5 5.5 0 005.5-5.5V6a5.5 5.5 0 00-11 0v7a5.5 5.5 0 005.5 5.5z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M5 12v.5a7 7 0 0014 0V12M12 19.5V22"></path></svg>
                         <span id="inline-mic-label">سمّع بصوتك</span>
                     </button>
@@ -335,6 +335,11 @@
 
                 <div id="tasmee-alert" class="hidden mt-3 rounded-button border border-rosookh-blush/50 bg-rosookh-blush/10 px-4 py-3 text-center text-sm text-rosookh-blush"></div>
                 <div id="tasmee-success" class="hidden mt-3 rounded-button border border-rosookh-leaf/40 bg-rosookh-leaf/10 px-4 py-3 text-center text-sm text-rosookh-leaf"></div>
+                @if ($nextSurah)
+                    <a id="tasmee-next-surah" href="{{ route('adult.library.surah', $nextSurah) }}" class="hidden btn-primary mt-4 w-full text-center">
+                        السورة التالية: {{ $nextSurah->name_ar }}
+                    </a>
+                @endif
             </div>
 
         </div>
@@ -355,12 +360,12 @@ window.rosookhTasmeeSync = (() => {
     let loaded = null;
 
     function flush() {
-        if (!Object.keys(pending).length) return;
+        if (!Object.keys(pending).length) return Promise.resolve();
 
         const body = pending;
         pending = {};
 
-        fetch(storeUrl, {
+        return fetch(storeUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -369,7 +374,13 @@ window.rosookhTasmeeSync = (() => {
             },
             body: JSON.stringify({ payload: body }),
             keepalive: true,
-        }).catch(() => {});
+        }).then(response => {
+            if (!response.ok) throw new Error(`Progress save failed (${response.status})`);
+        }).catch(() => {
+            pending = { ...body, ...pending };
+            clearTimeout(timer);
+            timer = setTimeout(flush, 1500);
+        });
     }
 
     return {
@@ -929,6 +940,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const progressEl = document.getElementById('tasmee-progress');
     const alertEl = document.getElementById('tasmee-alert');
     const successEl = document.getElementById('tasmee-success');
+    const nextSurahBtn = document.getElementById('tasmee-next-surah');
     const micBtn = document.getElementById('tasmee-mic');
     const nextBtn = document.getElementById('tasmee-next');
     const retryBtn = document.getElementById('tasmee-retry');
@@ -971,6 +983,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let restartTimer = null;
     let restartFailures = 0;
     let lastHeardAt = Date.now();
+    let microphoneCheck = null;
 
     if (!SR) {
         const box = document.getElementById('tasmee-support');
@@ -1114,9 +1127,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // تقدّم التسميع المحفوظ على الحساب (من متصفح آخر) يحلّ محل محفوظ هذا المتصفح إن كان أحدث
-    window.rosookhTasmeeSync?.load().then(payload => {
+    function mergeRemoteProgress(payload) {
         const remote = payload?.progress;
-        if (!remote) return;
+        if (!remote) return payload;
 
         let local = null;
 
@@ -1133,7 +1146,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 // تجاهل
             }
         }
-    });
+
+        return payload;
+    }
+
+    window.rosookhTasmeeSync?.load().then(mergeRemoteProgress);
 
     // حفظ عدد الكلمات التي سمّعها في الآية حتى تبقى ظاهرة عند الرجوع
     function rememberReveal(index) {
@@ -1190,6 +1207,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function resetStatus(message) {
         heardEl.textContent = message || 'اضغط «ابدأ التسميع» واتلُ الآية بصوت واضح';
         successEl.classList.add('hidden');
+        nextSurahBtn?.classList.add('hidden');
         nextBtn.classList.remove('ring-2', 'ring-rosookh-primary');
         hideAlert();
     }
@@ -1474,6 +1492,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `ما شاء الله! أتممت تسميع ${SURAH_NAME} بدون أخطاء 🎉`
                 : `أتممت تسميع ${SURAH_NAME}، وكانت فيها ${toArabicDigits(mistakes)} محاولة غير صحيحة.`;
             successEl.classList.remove('hidden');
+            nextSurahBtn?.classList.remove('hidden');
             return;
         }
 
@@ -1577,7 +1596,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return consumeWords(normalizeArabic(text).split(' ').filter(Boolean));
     }
 
-    function startListening() {
+    async function startListening() {
         if (!SR) {
             showAlert('متصفحك لا يدعم التسميع الصوتي. استخدم Chrome أو Edge.');
             return;
@@ -1588,7 +1607,28 @@ document.addEventListener('DOMContentLoaded', () => {
         restartFailures = 0;
         lastMistakeWord = { word: '', at: 0 };
 
-        bootRecognition();
+        try {
+            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+                throw new Error('insecure-context');
+            }
+
+            // Android Chrome قد يعرّف SpeechRecognition لكن لا يبدأ الالتقاط
+            // إذا لم يُمنح إذن المايك صراحةً من نفس ضغطة المستخدم.
+            microphoneCheck = navigator.mediaDevices.getUserMedia({ audio: true });
+            const stream = await microphoneCheck;
+            stream.getTracks().forEach(track => track.stop());
+            microphoneCheck = null;
+
+            if (listening) bootRecognition();
+        } catch (error) {
+            microphoneCheck = null;
+            listening = false;
+            micBtn.textContent = 'ابدأ التسميع';
+            micBtn.classList.remove('bg-rosookh-blush');
+            showAlert(error?.name === 'NotAllowedError'
+                ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
+                : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
+        }
     }
 
     // كروم يقطع الجلسة بعد صمت ويعيد ترقيم النتائج من الصفر؛ نبدأ كل محاولة
@@ -1612,7 +1652,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const engine = new SR();
         recognition = engine;
-        engine.lang = 'ar-SA';
+        // العربية العامة تعمل على Android Chrome بشكل أوسع من ar-SA
+        // الذي قد يبدأ جلسة صامتة بلا نتائج على بعض الأجهزة.
+        engine.lang = 'ar';
         engine.continuous = true;
         engine.interimResults = true;
         engine.maxAlternatives = 1;
@@ -1664,11 +1706,14 @@ document.addEventListener('DOMContentLoaded', () => {
         recognition.onerror = (event) => {
             if (event.error === 'no-speech' || event.error === 'aborted') return;
 
-            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
                 showAlert('لم يُسمح بالوصول إلى الميكروفون. اسمح به من أيقونة القفل في شريط العنوان.');
                 stopListening();
             } else if (event.error === 'network') {
                 showAlert('خدمة التعرف على الصوت غير متاحة. تأكد من الاتصال بالإنترنت واستخدم Chrome.');
+                stopListening();
+            } else {
+                showAlert(`تعذر التقاط الصوت (${event.error}). جرّب إيقاف المايك من أي تطبيق آخر ثم أعد المحاولة.`);
                 stopListening();
             }
         };
@@ -1774,7 +1819,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // نعرض الأحدث من متصفح آخر، ولا نكتب فوقه بحالة قديمة.
     openBtn.addEventListener('click', () => {
         const ready = window.rosookhTasmeeSync?.load();
-        (ready || Promise.resolve()).then(() => openPanel(0));
+        (ready || Promise.resolve()).then(payload => {
+            mergeRemoteProgress(payload);
+            openPanel(0);
+        });
     });
     document.getElementById('tasmee-close').addEventListener('click', closePanel);
 
@@ -1802,6 +1850,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     micBtn.addEventListener('click', () => {
+        if (window.rosookhLibraryTilawa) {
+            if (window.tilawaLibraryIsRunning?.()) window.tilawaLibraryStop?.();
+            else window.tilawaLibraryStart?.();
+            return;
+        }
+
         if (listening) {
             stopListening();
             heardEl.textContent = 'تم إيقاف الاستماع';
@@ -1898,6 +1952,7 @@ document.addEventListener('DOMContentLoaded', () => {
             heardEl.textContent = `بارك الله فيك! أتممت تسميع ${SURAH_NAME} كاملة`;
             successEl.textContent = 'يمكنك إغلاق التسميع أو إعادة أي آية من زر «الآية السابقة».';
             successEl.classList.remove('hidden');
+            nextSurahBtn?.classList.remove('hidden');
             finished = true;
             return;
         }
@@ -1963,6 +2018,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let restartTimer = null;
     let restartFailures = 0;
     let lastHeardAt = Date.now();
+    let microphoneCheck = null;
     const doneSet = new Set();
 
     function normalizeArabic(input) {
@@ -2257,7 +2313,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return consumeWords(normalizeArabic(text).split(' ').filter(Boolean));
     }
 
-    function startListening() {
+    async function startListening() {
         if (!SR) {
             showAlert('التسميع الصوتي يحتاج Chrome أو Edge مع اتصال بالإنترنت.');
             return;
@@ -2277,7 +2333,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
         focusAyah(words[pointer].number);
 
-        bootRecognition();
+        try {
+            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+                throw new Error('insecure-context');
+            }
+
+            // نطلب الإذن من داخل ضغطة زر المايك قبل تشغيل SpeechRecognition.
+            microphoneCheck = navigator.mediaDevices.getUserMedia({ audio: true });
+            const stream = await microphoneCheck;
+            stream.getTracks().forEach(track => track.stop());
+            microphoneCheck = null;
+
+            if (listening) bootRecognition();
+        } catch (error) {
+            microphoneCheck = null;
+            listening = false;
+            micLabel.textContent = 'سمّع بصوتك';
+            micBtn.classList.remove('bg-rosookh-blush');
+            showAlert(error?.name === 'NotAllowedError'
+                ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
+                : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
+        }
     }
 
     // كروم يقطع الجلسة بعد صمت ويعيد ترقيم النتائج؛ كل محاولة تبدأ بمحرّك جديد
@@ -2301,7 +2377,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const engine = new SR();
         recognition = engine;
-        engine.lang = 'ar-SA';
+        // استخدم وسم العربية العام لأن خدمة التعرف في Android لا تدعم
+        // ar-SA بنفس الثبات على كل الأجهزة والشبكات.
+        engine.lang = 'ar';
         engine.continuous = true;
         engine.interimResults = true;
         engine.maxAlternatives = 1;
@@ -2354,11 +2432,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (recognition !== engine) return;
             if (event.error === 'no-speech' || event.error === 'aborted') return;
 
-            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
                 showAlert('لم يُسمح بالوصول إلى الميكروفون. اسمح به من أيقونة القفل في شريط العنوان.');
                 stopListening();
             } else if (event.error === 'network') {
                 showAlert('خدمة التعرف على الصوت غير متاحة. تأكد من الاتصال بالإنترنت واستخدم Chrome.');
+                stopListening();
+            } else {
+                showAlert(`تعذر التقاط الصوت (${event.error}). جرّب إيقاف المايك من أي تطبيق آخر ثم أعد المحاولة.`);
                 stopListening();
             }
         };
@@ -2488,6 +2569,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     micBtn.addEventListener('click', () => {
+        if (window.rosookhLibraryTilawa) {
+            if (window.tilawaLibraryIsRunning?.()) window.tilawaLibraryStop?.();
+            else window.tilawaLibraryStart?.();
+            return;
+        }
+
         if (listening) {
             stopListening();
             heardEl.textContent = pointer > 0 ? 'توقفنا — ما سمّعته يبقى ظاهراً، اضغط المايك لتكمل من نفس الكلمة.' : '';

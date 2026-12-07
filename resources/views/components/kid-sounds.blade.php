@@ -214,8 +214,19 @@
         }
     };
 
+    const pause = () => {
+        if (!element) return;
+
+        try {
+            element.pause();
+        } catch (error) {
+            // تجاهل
+        }
+    };
+
     window.KidSounds = {
         play,
+        pause,
         welcome,
         setMuted,
         isMuted: () => muted,
@@ -236,7 +247,12 @@
         syncToggle();
     }
 
-    if (document.readyState === 'loading') {
+    // صفحة الحكاية فيها سرد صوتي: لا نشغّل ترحيباً فوقه (ويبقى الترحيب للوحة الطفل)
+    const onStoryPage = !!document.querySelector('[data-story-player]');
+
+    if (onStoryPage) {
+        // لا شيء: الحكاية تُشغّل السرد بنفسها
+    } else if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', welcome, { once: true });
     } else {
         welcome();

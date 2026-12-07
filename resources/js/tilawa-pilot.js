@@ -5,6 +5,7 @@
 const root = document.getElementById('tilawa-pilot');
 
 if (root) {
+    const libraryMode = root.dataset.mode === 'library';
     const startBtn = root.querySelector('[data-tilawa-start]');
     const stopBtn = root.querySelector('[data-tilawa-stop]');
     const statusEl = root.querySelector('[data-tilawa-status]');
@@ -16,7 +17,7 @@ if (root) {
     const levelBar = root.querySelector('[data-tilawa-level]');
     const micTestBtn = root.querySelector('[data-tilawa-mic-test]');
 
-    const slides = Array.from(document.querySelectorAll('.recite-ayah'));
+    const slides = Array.from(document.querySelectorAll(libraryMode ? '.ayah-item' : '.recite-ayah'));
     const ayahNumbers = slides.map((slide) => Number(slide.dataset.ayahNumber));
 
     const MISTAKE_LABELS = {
@@ -37,6 +38,7 @@ if (root) {
         currentSlide: -1,
         mistakes: {},
     };
+    let libraryStartPromise = null;
 
     function say(text) {
         statusEl.textContent = text;
@@ -255,12 +257,14 @@ if (root) {
     }
 
     function wordsOf(index) {
-        return Array.from(slides[index]?.querySelectorAll('.recite-word') || []);
+        return Array.from(slides[index]?.querySelectorAll(libraryMode ? '.ayah-word' : '.recite-word') || []);
     }
 
     function revealSlide(index) {
         const slide = slides[index];
         if (!slide) return;
+
+        if (libraryMode) return;
 
         const box = slide.querySelector('[data-revealed]');
         if (box) {
@@ -274,9 +278,11 @@ if (root) {
     function showSlide(index) {
         if (index === state.currentSlide) return;
 
-        slides.forEach((slide, i) => slide.classList.toggle('hidden', i !== index));
+        if (!libraryMode) {
+            slides.forEach((slide, i) => slide.classList.toggle('hidden', i !== index));
+        }
         state.currentSlide = index;
-        revealSlide(index);
+        if (!libraryMode) revealSlide(index);
         slides[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
         const bar = document.getElementById('progress-bar');
@@ -291,9 +297,9 @@ if (root) {
 
         for (let i = 0; i < upto; i++) {
             const span = list[i];
-            if (span.classList.contains('is-bad')) continue;
+            if (span.classList.contains(libraryMode ? 'is-tasmee-bad' : 'is-bad')) continue;
             span.classList.remove('is-hidden');
-            span.classList.add('is-ok');
+            span.classList.add(libraryMode ? 'is-tasmee-ok' : 'is-ok');
         }
     }
 
@@ -302,16 +308,17 @@ if (root) {
         const span = list[Math.max(0, (Number(wordNumber) || 1) - 1)];
         if (!span) return;
 
-        span.classList.remove('is-hidden', 'is-ok');
-        span.classList.add('is-bad');
+        span.classList.remove('is-hidden', libraryMode ? 'is-tasmee-ok' : 'is-ok');
+        span.classList.add(libraryMode ? 'is-tasmee-bad' : 'is-bad');
 
         window.setTimeout(() => {
-            span.classList.remove('is-bad');
-            span.classList.add('is-ok');
+            span.classList.remove(libraryMode ? 'is-tasmee-bad' : 'is-bad');
+            span.classList.add(libraryMode ? 'is-tasmee-ok' : 'is-ok');
         }, 1800);
     }
 
     function rateSlide(index) {
+        if (libraryMode) return;
         const mistakes = state.mistakes[index] || 0;
         const rating = mistakes === 0 ? 'perfect' : mistakes <= 2 ? 'good' : 'needs_work';
 
@@ -399,7 +406,7 @@ if (root) {
     }
 
     function lockLegacyMic(locked) {
-        document.querySelectorAll('.recite-mic-btn').forEach((btn) => {
+        document.querySelectorAll(libraryMode ? '.ayah-mic-btn, #inline-mic, #tasmee-mic' : '.recite-mic-btn').forEach((btn) => {
             btn.disabled = locked;
             btn.classList.toggle('opacity-40', locked);
         });
@@ -453,7 +460,14 @@ if (root) {
             .trim();
     }
 
-    function startFallback() {
+    // الجوال: التعرّف المدمج يبدأ فوراً، بينما المحرك الدقيق ينزّل ~٥٠ ميجا قبل أول كلمة
+    function preferFastEngine() {
+        const coarse = window.matchMedia?.('(pointer: coarse)')?.matches === true;
+
+        return coarse || window.innerWidth < 900;
+    }
+
+    function startFallback(fast = false) {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
         if (!SpeechRecognition) return false;
@@ -464,7 +478,7 @@ if (root) {
         const finishSlide = () => {
             live.done = true;
             liveText.textContent = 'سمعناك ✓ — الآية كاملة.';
-            rateSlide(pointer.slide);
+            if (!libraryMode) rateSlide(pointer.slide);
             say('سمعناك ✓ — اضغط «أنهيت التسميع».');
 
             // في المهام متعددة الآيات ننتقل للآية التالية تلقائياً
@@ -577,7 +591,9 @@ if (root) {
         lockLegacyMic(true);
         startLive();
         levelWrap.classList.add('hidden');
-        say('المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
+        say(fast
+            ? 'بدأ التسميع… اتلُ بصوت واضح.'
+            : 'المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
 
         return true;
     }
@@ -599,6 +615,30 @@ if (root) {
             say('الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.');
 
             return;
+        }
+
+        // على الجوال نبدأ بالتعرّف المدمج فوراً: المحرك الدقيق يتطلب تنزيلاً طويلاً
+        // (موديل + runtime + مرجع) فيجعل زر المايك يبدو معطلاً لدقائق.
+        if (preferFastEngine()) {
+            startBtn.disabled = true;
+
+            try {
+                if (navigator.mediaDevices?.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach((track) => track.stop());
+                }
+            } catch (error) {
+                startBtn.disabled = false;
+                await microphoneFailed(error);
+
+                return;
+            }
+
+            startBtn.disabled = false;
+
+            if (state.runToken !== token) return;
+
+            if (startFallback(true)) return;
         }
 
         startBtn.disabled = true;
@@ -799,6 +839,16 @@ if (root) {
         }
     }
 
+    function closeLegacyLibraryPanel() {
+        if (!libraryMode) return;
+
+        document.getElementById('tasmee-panel')?.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        document.querySelectorAll('.ayah-item .quran-text').forEach((element) => {
+            element.classList.remove('blur-sm', 'select-none');
+        });
+    }
+
     async function stop(announce = true) {
         // يُلغي أي بدء لسا شغّال (تحميل محرك/انتظار مايك)
         state.runToken += 1;
@@ -878,6 +928,38 @@ if (root) {
     });
     stopBtn.addEventListener('click', () => stop());
     window.tilawaPilotStop = () => stop(false);
+
+    if (libraryMode) {
+        window.tilawaLibraryStart = () => {
+            if (state.running || libraryStartPromise) return libraryStartPromise;
+
+            closeLegacyLibraryPanel();
+
+            libraryStartPromise = start().finally(() => {
+                libraryStartPromise = null;
+            });
+
+            return libraryStartPromise;
+        };
+        window.tilawaLibraryStop = () => stop();
+        window.tilawaLibraryIsRunning = () => state.running || Boolean(libraryStartPromise);
+
+        // المكتبة لها زران مختلفان (التسميع المباشر ولوحة السورة).
+        // نربطهما هنا مباشرة حتى لا يعتمد التشغيل على مستمع SpeechRecognition القديم.
+        document.querySelectorAll('#inline-mic, #tasmee-mic').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (state.running) {
+                    stop();
+                    return;
+                }
+
+                window.tilawaLibraryStart().catch((error) => {
+                    console.error('[tilawa-pilot] library start failed', error);
+                    say('تعذر بدء التسميع — اسمحي بالمايك وانتظري تحميل المحرك ثم حاولي مرة أخرى.');
+                });
+            });
+        });
+    }
 
     window.addEventListener('pagehide', () => {
         if (state.running) stop();

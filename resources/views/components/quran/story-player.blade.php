@@ -198,6 +198,8 @@
                                         // ضروري لعمل الصوت على المتصفحات المحمولة (iOS/Android)
                                         // التي تتطلب تشغيلاً متزامناً ضمن إيماءة المستخدم.
                                         if (source) {
+                                            // لا نترك أصوات التحفيز للطفل تشتغل فوق السرد
+                                            window.KidSounds?.pause?.();
                                             audio = new Audio(source);
                                             audio.setAttribute('playsinline', '');
                                             audio.setAttribute('webkit-playsinline', '');

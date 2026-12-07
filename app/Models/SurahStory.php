@@ -170,6 +170,17 @@ class SurahStory extends Model
             return $this->resolveImage($this->image_path);
         }
 
+        // غلاف عام للسورة: images/surah-stories/{رقم السورة}.jpg
+        $number = $this->surah?->number;
+
+        foreach (['jpg', 'jpeg', 'webp', 'png'] as $extension) {
+            $relative = 'images/surah-stories/'.$number.'.'.$extension;
+
+            if ($number && is_file(public_path($relative))) {
+                return $this->resolveImage($relative);
+            }
+        }
+
         return $this->sceneImageUrl(1);
     }
 
@@ -183,10 +194,26 @@ class SurahStory extends Model
         $images = is_array($this->images) ? $this->images : [];
         ksort($images, SORT_NUMERIC);
 
-        return array_values(array_filter(array_map(
+        $urls = array_filter(array_map(
             fn ($path) => is_string($path) && $path !== '' ? $this->resolveImage($path) : null,
             $images
-        )));
+        ));
+
+        // صور ولّدناها على القرص ولم تُسجّل بعد في قاعدة البيانات
+        $count = count(array_filter(preg_split('/\R+/u', (string) $this->story) ?: []));
+
+        for ($scene = 1; $scene <= $count; $scene++) {
+            if (isset($images[$scene]) || isset($images[(string) $scene])) {
+                continue;
+            }
+
+            $path = $this->conventionImagePath($scene);
+            if ($path) {
+                $urls[] = $this->resolveImage($path);
+            }
+        }
+
+        return array_values(array_unique($urls));
     }
 
     /**
@@ -197,7 +224,34 @@ class SurahStory extends Model
         $images = is_array($this->images) ? $this->images : [];
         $path = $images[$sceneNumber] ?? $images[(string) $sceneNumber] ?? null;
 
+        if (! is_string($path) || $path === '') {
+            $path = $this->conventionImagePath($sceneNumber);
+        }
+
         return is_string($path) && $path !== '' ? $this->resolveImage($path) : null;
+    }
+
+    /**
+     * صورة مشهد بمسار متعارف عليه: images/surah-stories/{رقم السورة}-{رقم المشهد}.jpg
+     * حتى تظهر الصور المولّدة على القرص قبل تحديث قاعدة البيانات.
+     */
+    private function conventionImagePath(int $sceneNumber): ?string
+    {
+        $number = $this->surah?->number;
+
+        if (! $number) {
+            return null;
+        }
+
+        foreach (['jpg', 'jpeg', 'webp', 'png'] as $extension) {
+            $relative = 'images/surah-stories/'.$number.'-'.$sceneNumber.'.'.$extension;
+
+            if (is_file(public_path($relative))) {
+                return $relative;
+            }
+        }
+
+        return null;
     }
 
     /**
