@@ -982,10 +982,14 @@ if (root) {
             .catch(() => {});
     };
 
-    if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(preloadSdk, { timeout: 4000 });
-    } else {
-        window.setTimeout(preloadSdk, 1500);
+    // على الجوال ما نحمّل الحزمة الثقيلة مسبقاً: التسميع يبدأ بتعرّف المتصفح،
+    // وتنزيلها في الخلفية يستهلك من نت المستخدم بلا فائدة.
+    if (!preferFastEngine()) {
+        if ('requestIdleCallback' in window) {
+            window.requestIdleCallback(preloadSdk, { timeout: 4000 });
+        } else {
+            window.setTimeout(preloadSdk, 1500);
+        }
     }
 
     // أي خطأ غير متوقع ما يخلي الزر معلّق للأبد

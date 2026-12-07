@@ -8,18 +8,18 @@
 
         <!-- Level & Stars -->
         <div class="card rounded-2xl p-6">
-            <div class="flex items-center justify-between mb-6">
-                <div class="text-center">
-                    <p class="text-child-sky text-sm">مستواك</p>
-                    <p class="text-3xl font-bold text-rosookh-primary">{{ $levelName }}</p>
+            <div class="grid grid-cols-3 gap-2 sm:gap-4 mb-6">
+                <div class="text-center min-w-0">
+                    <p class="text-child-sky text-xs sm:text-sm">مستواك</p>
+                    <p class="text-xl sm:text-3xl font-bold text-rosookh-primary truncate">{{ $levelName }}</p>
                 </div>
-                <div class="text-center">
-                    <p class="text-child-sky text-sm">إجمالي النجوم</p>
-                    <p class="text-3xl font-bold text-rosookh-primary">{{ $totalStars }} ⭐</p>
+                <div class="text-center min-w-0">
+                    <p class="text-child-sky text-xs sm:text-sm">النجوم</p>
+                    <p class="text-xl sm:text-3xl font-bold text-rosookh-primary">{{ $totalStars }} ⭐</p>
                 </div>
-                <div class="text-center">
-                    <p class="text-child-sky text-sm">النقاط</p>
-                    <p class="text-3xl font-bold text-rosookh-primary">{{ $childProfile->total_points ?? 0 }}</p>
+                <div class="text-center min-w-0">
+                    <p class="text-child-sky text-xs sm:text-sm">النقاط</p>
+                    <p class="text-xl sm:text-3xl font-bold text-rosookh-primary">{{ $childProfile->total_points ?? 0 }}</p>
                 </div>
             </div>
 
@@ -37,13 +37,13 @@
             <!-- Next Reward Preview -->
             <div class="p-4 bg-gradient-to-r from-rosookh-secondary to-rosookh-bgDeep rounded-xl">
                 <p class="text-child-sky text-sm mb-2">المكافأة التالية:</p>
-                <div class="flex items-center justify-center gap-4">
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-center">
                     @php
                         $nextLevel = ($childProfile->current_level ?? 1) + 1;
                         $nextName = config("gamification.child_level_names.{$nextLevel}") ?? "مستوى {$nextLevel}";
                     @endphp
                     <span class="px-4 py-2 card shadow-sm text-rosookh-primary font-medium">{{ $nextName }}</span>
-                    <span class="text-child-sky">عند {{ config("gamification.child_levels.{$nextLevel}") ?? '---' }} نقطة</span>
+                    <span class="text-child-sky text-sm">عند {{ config("gamification.child_levels.{$nextLevel}") ?? '---' }} نقطة</span>
                 </div>
             </div>
         </div>
