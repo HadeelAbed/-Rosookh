@@ -982,6 +982,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let lastMistakeWord = { word: '', at: 0 };
     let restartTimer = null;
     let restartFailures = 0;
+    let silentRestarts = 0;
+    let lastSeenHeardAt = 0;
     let lastHeardAt = Date.now();
     let microphoneCheck = null;
 
@@ -1766,7 +1768,24 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(() => {
         if (!listening || finished || !recognition) return;
 
+        if (lastHeardAt !== lastSeenHeardAt) {
+            lastSeenHeardAt = lastHeardAt;
+            silentRestarts = 0;
+
+            return;
+        }
+
         if (Date.now() - lastHeardAt > 12000) {
+            silentRestarts += 1;
+
+            // ما يظل يعيد المحاولة بصمت للأبد: بعد محاولتين نوضّح السبب
+            if (silentRestarts >= 2) {
+                stopListening();
+                showAlert('المايك شغّال لكن ما وصلنا أي كلام — تأكدي أن الموقع يسمح بالمايك، أو جرّبي زر «سمّع بصوتك» فوق الآيات، أو افتحي الموقع في كروم محدّث.');
+
+                return;
+            }
+
             bootRecognition();
         }
     }, 4000);
@@ -2029,6 +2048,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let interimConsumed = new Map();
     let restartTimer = null;
     let restartFailures = 0;
+    let silentRestarts = 0;
+    let lastSeenHeardAt = 0;
     let lastHeardAt = Date.now();
     let microphoneCheck = null;
     const doneSet = new Set();
@@ -2504,7 +2525,24 @@ document.addEventListener('DOMContentLoaded', () => {
     setInterval(() => {
         if (!listening || !recognition) return;
 
+        if (lastHeardAt !== lastSeenHeardAt) {
+            lastSeenHeardAt = lastHeardAt;
+            silentRestarts = 0;
+
+            return;
+        }
+
         if (Date.now() - lastHeardAt > 12000) {
+            silentRestarts += 1;
+
+            // ما يظل يعيد المحاولة بصمت للأبد: بعد محاولتين نوضّح السبب
+            if (silentRestarts >= 2) {
+                stopListening();
+                showAlert('المايك شغّال لكن ما وصلنا أي كلام — تأكدي أن الموقع يسمح بالمايك، أو جرّبي زر «سمّع بصوتك» فوق الآيات، أو افتحي الموقع في كروم محدّث.');
+
+                return;
+            }
+
             bootRecognition();
         }
     }, 4000);
