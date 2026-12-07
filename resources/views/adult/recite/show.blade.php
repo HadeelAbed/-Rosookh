@@ -55,15 +55,14 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-rosookh-primary">
-                            تسميع دقيق على الجهاز
-                            <span class="ms-1 rounded-full bg-rosookh-secondary px-2 py-0.5 text-[0.65rem] font-bold text-rosookh-primary">تجريبي</span>
+                            التسميع بالصوت
                         </p>
                         <p class="mt-1 text-xs leading-6 text-rosookh-textMuted">
-                            يتابعك كلمة بكلمة ويعلّم الكلمة الناقصة أو المختلفة. أول مرة ينزّل المحرك (25–68MB) وبعدها يشتغل أوفلاين، وصوتك ما يطلع من جهازك.
+                            يتابعك كلمة بكلمة ويعلّم الكلمة الناقصة أو المختلفة، ويبدأ فوراً بدون أي تنزيل.
                         </p>
                     </div>
                     <div class="flex shrink-0 flex-wrap items-center gap-2">
-                        <button type="button" data-tilawa-start class="btn-secondary text-sm">فعّل التسميع الدقيق</button>
+                        <button type="button" data-tilawa-start class="btn-secondary text-sm">ابدأ التسميع</button>
                         <button type="button" data-tilawa-mic-test class="btn-outline text-sm">اختبار الميكروفون (5 ثوان)</button>
                         <button type="button" data-tilawa-stop class="btn-outline hidden text-sm">إيقاف</button>
                     </div>
@@ -93,7 +92,7 @@
                 </button>
 
                 <p class="mt-1 text-[0.65rem] text-rosookh-textMuted">
-                    لا يقيّم التجويد أو المخارج. محرك التسميع: Tilawa — CC BY 4.0 · tilawa.dev
+                    لا يقيّم التجويد أو المخارج.
                 </p>
             </div>
         </div>
@@ -282,11 +281,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // جلسة التسميع: تُنشأ عند فتح الصفحة وتُحفظ نتائجها عند الضغط على «حفظ الجلسة»
     const csrf = document.querySelector('meta[name="csrf-token"]').content;
     let reciteSessionId = null;
+    let reciteSessionPromise = null;
 
     function startReciteSession() {
         if (reciteSessionId) return Promise.resolve(reciteSessionId);
+        if (reciteSessionPromise) return reciteSessionPromise;
 
-        return fetch('/api/recite/start', {
+        reciteSessionPromise = fetch('/api/recite/start', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
             body: JSON.stringify({
@@ -295,12 +296,40 @@ document.addEventListener('DOMContentLoaded', () => {
                 ayah_end: {{ $ayahs->last()->number_in_surah ?? 1 }}
             })
         })
-            .then(r => r.json())
-            .then(data => { reciteSessionId = data?.session?.id ?? null; return reciteSessionId; })
-            .catch(err => { console.error('Recite session error:', err); return null; });
+            .then(r => {
+                if (!r.ok) throw new Error(`Recitation session request failed (${r.status})`);
+                return r.json();
+            })
+            .then(data => {
+                reciteSessionId = data?.session?.id ?? null;
+                if (!reciteSessionId) throw new Error('The recitation session was not created.');
+                return reciteSessionId;
+            })
+            .catch(err => {
+                reciteSessionPromise = null;
+                console.error('Recite session error:', err);
+                return null;
+            });
+
+        return reciteSessionPromise;
     }
 
-    startReciteSession();
+    const reciteSessionReady = startReciteSession();
+    const saveSessionButton = document.getElementById('save-session');
+    if (saveSessionButton) {
+        saveSessionButton.disabled = true;
+        saveSessionButton.dataset.readyLabel = saveSessionButton.textContent.trim();
+        saveSessionButton.textContent = 'جاري تجهيز الجلسة…';
+        reciteSessionReady.then(sessionId => {
+            if (!sessionId) {
+                saveSessionButton.textContent = 'تعذر تجهيز الجلسة — أعد المحاولة';
+                return;
+            }
+
+            saveSessionButton.disabled = false;
+            saveSessionButton.textContent = saveSessionButton.dataset.readyLabel || 'حفظ الجلسة';
+        });
+    }
 
     function updateProgress() {
         progressBar.style.width = `${((currentSlide + 1) / totalSlides) * 100}%`;
@@ -510,14 +539,14 @@ document.addEventListener('DOMContentLoaded', () => {
     let syncPending = null;
 
     function flushSync() {
-        if (!syncPending) return;
+        if (!syncPending) return Promise.resolve();
 
         const body = syncPending;
         syncPending = null;
         clearTimeout(syncTimer);
         syncTimer = null;
 
-        fetch(progressStoreUrl, {
+        return fetch(progressStoreUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -526,11 +555,17 @@ document.addEventListener('DOMContentLoaded', () => {
             },
             body: JSON.stringify({ payload: { recite: body } }),
             keepalive: true,
-        }).catch(() => {});
+        }).then(response => {
+            if (!response.ok) throw new Error(`Recitation progress save failed (${response.status})`);
+        }).catch(() => {
+            syncPending = syncPending || body;
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(flushSync, 1500);
+        });
     }
 
     function queueSync() {
-        syncPending = { revealed: savedRevealed, at: savedAt, scope: SYNC_SCOPE };
+        syncPending = { revealed: { ...savedRevealed }, at: savedAt, scope: SYNC_SCOPE };
         clearTimeout(syncTimer);
         syncTimer = setTimeout(flushSync, 2000);
     }

@@ -197,7 +197,7 @@ if (root) {
             micTestBtn.disabled = false;
 
             say(peak >= 10
-                ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). فعّل التسميع الدقيق وابدأ.'
+                ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). اضغط «ابدأ التسميع».'
                 : 'الميكروفون مفتوح بس ما وصلنا صوت — تأكد من اختيار المايك الصحيح أو قرّب منه.');
         }, 5100);
     }
@@ -240,17 +240,9 @@ if (root) {
             return 'لازم تفتح الصفحة عبر https أو localhost حتى يسمح المتصفح بالميكروفون.';
         }
 
-        if (typeof BigInt64Array === 'undefined') {
-            return 'المتصفح قديم ولا يدعم تشغيل المحرك — استخدم Chrome حديث أو Safari على iOS 16.4 أو أحدث.';
-        }
-
-        try {
-            const simd = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
-            if (!WebAssembly.validate(simd)) {
-                return 'المتصفح ما يدعم WebAssembly SIMD المطلوب للمحرك — استخدم Chrome حديث أو Safari على iOS 16.4 أو أحدث.';
-            }
-        } catch (error) {
-            return 'المتصفح ما يدعم WebAssembly المطلوب للمحرك.';
+        // التسميع يشتغل بتعرّف الصوت المدمج في المتصفح — ما نطلب منه WebAssembly الثقيل
+        if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+            return 'هذا المتصفح ما يدعم التعرّف الصوتي — افتح رُسوخ في كروم أو سفاري محدّث.';
         }
 
         return null;
@@ -311,9 +303,10 @@ if (root) {
         span.classList.remove('is-hidden', libraryMode ? 'is-tasmee-ok' : 'is-ok');
         span.classList.add(libraryMode ? 'is-tasmee-bad' : 'is-bad');
 
+        // بعد التنبيه ترجع الكلمة مخفية (غير مقروءة) حتى يعيدها القارئ
         window.setTimeout(() => {
             span.classList.remove(libraryMode ? 'is-tasmee-bad' : 'is-bad');
-            span.classList.add(libraryMode ? 'is-tasmee-ok' : 'is-ok');
+            span.classList.add(libraryMode ? 'is-tasmee-hidden' : 'is-hidden');
         }, 1800);
     }
 
@@ -462,11 +455,10 @@ if (root) {
             .trim();
     }
 
-    // الجوال: التعرّف المدمج يبدأ فوراً، بينما المحرك الدقيق ينزّل ~٥٠ ميجا قبل أول كلمة
+    // التسميع يبدأ دائماً بمحرّك التعرّف المدمج في المتصفح: يلتقط الكلمات أولاً بأول
+    // وبلا أي تنزيل. المحرك الدقيق (~50 ميجا) كان يعلّق الجوال قبل أول كلمة.
     function preferFastEngine() {
-        const coarse = window.matchMedia?.('(pointer: coarse)')?.matches === true;
-
-        return coarse || window.innerWidth < 900;
+        return true;
     }
 
     function levenshtein(a, b) {
@@ -560,7 +552,8 @@ if (root) {
 
             for (let look = 0; look < 5; look++) {
                 const index = pointer.word + look;
-                if (index >= words.length) return;
+                // نهاية الآية: نكمل لتنبيه الكلمة الخطأ بدل الخروج بصمت
+                if (index >= words.length) break;
 
                 if (wordsMatch(clean, words[index])) {
                     pointer.word = index + 1;
@@ -587,6 +580,33 @@ if (root) {
             }
         };
 
+        // النتائج المؤقتة تصل أثناء الكلام — نلتقط منها الكلمة التالية فوراً حتى لا
+        // تبدو المتابعة متأخرة. نكتفي بأقرب كلمتين حتى لا نقفز بتخمين بعيد.
+        const acceptInterim = (raw) => {
+            const clean = normalizeWord(raw);
+            if (!clean) return;
+
+            const list = wordsOf(pointer.slide);
+            const words = list.map((span) => normalizeWord(span.textContent));
+
+            for (let look = 0; look < 2; look++) {
+                const index = pointer.word + look;
+                if (index >= words.length) return;
+
+                if (wordsMatch(clean, words[index])) {
+                    pointer.word = index + 1;
+                    live.lastEvent = Date.now();
+                    lastAcceptedAt = Date.now();
+                    gotWords = true;
+                    markWordsUpTo(pointer.slide, pointer.word);
+
+                    if (pointer.word >= words.length) finishSlide();
+
+                    return;
+                }
+            }
+        };
+
         const recognition = new SpeechRecognition();
         recognition.lang = 'ar-SA';
         recognition.continuous = true;
@@ -604,11 +624,12 @@ if (root) {
                     text.split(/\s+/).forEach(acceptToken);
                 } else {
                     interim += ' ' + text;
+                    text.split(/\s+/).forEach(acceptInterim);
                 }
             }
 
             if (interim.trim() && !live.done) {
-                liveText.textContent = 'أنا أسمعك… ' + interim.trim();
+                liveText.textContent = 'سمعناك: ' + interim.trim();
             }
         };
 
@@ -628,9 +649,9 @@ if (root) {
             if (reason === 'network') {
                 networkErrors += 1;
 
-                // خدمة تعرّف المتصفح غير متاحة (شائع في متصفحات التطبيقات) — المحرك الدقيق فوراً
-                if (networkErrors === 1) {
-                    window.setTimeout(() => goPrecise('خدمة التعرّف السريع غير متاحة — نجهّز المحرك الدقيق…'), 400);
+                // تعرّف المتصفح يحتاج إنترنت — ما نبدّل لمحرّك ينزّل ٥٠ ميجا
+                if (networkErrors >= 2) {
+                    say('خدمة التعرّف الصوتي ما وصلها إنترنت — تأكد من الاتصال، أو افتح الموقع في كروم محدّث.');
                 }
             }
         };
@@ -690,10 +711,12 @@ if (root) {
             ? 'بدأ التسميع… اتلُ بصوت واضح.'
             : 'المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
 
-        // لا شيء وصل خلال 15 ثانية ⇒ نجهّز المحرك الدقيق تلقائياً
+        // بلا تنزيل ولا تبديل محرك: لو ما وصلت كلمة نوضّح للمستخدم بدل ما ينتظر بلا نهاية
         fastTimer = window.setTimeout(() => {
-            if (!gotWords) goPrecise('التعرّف السريع ما التقط صوتك — نجهّز المحرك الدقيق…');
-        }, 15000);
+            if (gotWords || state.fallback !== recognition) return;
+
+            say('ما وصلنا أي كلمة من المايك — تأكد أن الميكروفون مسموح، وقرّب الجهاز، ثم اقرأ بصوت أوضح.');
+        }, 12000);
         state.fastTimer = fastTimer;
 
         // تذكير بالكلمة التالية إذا مرّ وقت بلا تقدّم
