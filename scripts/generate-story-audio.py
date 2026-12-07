@@ -66,20 +66,22 @@ def is_grandfather_context(ctx: str) -> bool:
     return False
 
 
-def scene_to_ssml(text: str) -> str:
-    """حوّل نص مشهد إلى SSML بنبرتين (جدّ + حفيد).
+def scene_parts(text: str) -> list[tuple[str, str]]:
+    """قسّم المشهد إلى مقاطع، لكل مقطع الصوت المناسب.
 
     كل اقتباس «...» يُعتبر حواراً: إن سبقه ذكر جدّ/عمّ/أب/... → صوت الجدّ،
     وإلا → صوت الحفيد. السرد (ما بين الاقتباسات) → صوت الجدّ.
+
+    ملاحظة مهمة: edge-tts لا يدعم SSML متعدد الأصوات، وإرسال SSML يجعل الخدمة
+    تنطق الوسوم نفسها بالإنجليزية («voice name ar-SA-…»). لذلك نولّد كل مقطع
+    بصوته مستقلاً ثم نلصق مقاطع MP3 كما هي.
     """
-    parts = []
+    parts: list[tuple[str, str]] = []
     cursor = 0
     for m in QUOTE_RE.finditer(text):
-        # سرد قبل الاقتباس
         narration = text[cursor:m.start()].strip()
         if narration:
             parts.append((GRANDPA_VOICE, narration))
-        # سياق الاقتباس (60 حرفاً قبله) لتحديد الصوت
         ctx_start = max(0, m.start() - 60)
         ctx = text[ctx_start:m.start()]
         voice = GRANDPA_VOICE if is_grandfather_context(ctx) else GRANDSON_VOICE
@@ -92,26 +94,52 @@ def scene_to_ssml(text: str) -> str:
     if tail:
         parts.append((GRANDPA_VOICE, tail))
 
-    if not parts:
-        parts.append((GRANDPA_VOICE, text.strip()))
+    # مقاطع بلا حروف (نقطة أو شرطة فقط) تُفشل الخدمة، فنحذفها
+    parts = [
+        (voice, t)
+        for voice, t in parts
+        if len(re.findall(r"[\u0621-\u064A]", t)) >= 2
+    ]
 
-    body = ""
-    for voice, t in parts:
-        t = t.strip()
-        if not t:
-            continue
-        body += f'<voice name="{voice}">{escape_ssml(t)}</voice>\n'
-
-    return ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ar-SA">\n'
-            + body +
-            '</speak>')
+    return parts or [(GRANDPA_VOICE, text.strip())]
 
 
 async def synth(text: str, path: Path) -> None:
     import edge_tts as _et
-    ssml = scene_to_ssml(text)
-    communicate = _et.Communicate(ssml, GRANDPA_VOICE)
-    await communicate.save(str(path))
+
+    parts = scene_parts(text)
+
+    if len(parts) == 1:
+        await _et.Communicate(parts[0][1], parts[0][0]).save(str(path))
+
+        return
+
+    # نولّد كل مقطع على حدة ثم نلصقها: كلها MP3 بمعدل واحد من نفس الخدمة
+    audio = bytearray()
+    for index, (voice, segment) in enumerate(parts):
+        temp = path.with_name(f"{path.stem}.part{index}.mp3")
+        last_error = None
+
+        for attempt in range(4):
+            try:
+                await _et.Communicate(segment, voice).save(str(temp))
+
+                if temp.exists() and temp.stat().st_size > 0:
+                    break
+
+                raise RuntimeError("مقطع صوتي فارغ")
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                temp.unlink(missing_ok=True)
+                await asyncio.sleep(1.5 + attempt)
+        else:
+            temp.unlink(missing_ok=True)
+            raise RuntimeError(f"المقطع {index + 1}: {last_error}")
+
+        audio.extend(temp.read_bytes())
+        temp.unlink(missing_ok=True)
+
+    path.write_bytes(bytes(audio))
 
 
 async def main() -> int:
