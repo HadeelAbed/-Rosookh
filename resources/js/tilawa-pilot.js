@@ -493,9 +493,15 @@ if (root) {
             }
         };
 
+        let gotWords = false;
+        let lastAcceptedAt = Date.now();
+        let lastMistakeAt = 0;
+        let fastTimer = null;
+        let reminderTimer = null;
+
         const acceptToken = (raw) => {
-            const token = normalizeWord(raw);
-            if (!token) return;
+            const clean = normalizeWord(raw);
+            if (!clean) return;
 
             const list = wordsOf(pointer.slide);
             const words = list.map((span) => normalizeWord(span.textContent));
@@ -504,15 +510,28 @@ if (root) {
                 const index = pointer.word + look;
                 if (index >= words.length) return;
 
-                if (words[index] === token) {
+                if (words[index] === clean) {
                     pointer.word = index + 1;
                     live.lastEvent = Date.now();
+                    lastAcceptedAt = Date.now();
+                    gotWords = true;
                     markWordsUpTo(pointer.slide, pointer.word);
 
                     if (pointer.word >= words.length) finishSlide();
 
                     return;
                 }
+            }
+
+            // كلمة مفهومة لكنها ليست التالية: تنبيه خطأ واضح + تعليم الكلمة الحمراء
+            if (clean.length >= 2 && Date.now() - lastMistakeAt > 2500) {
+                lastMistakeAt = Date.now();
+                const expected = list[pointer.word]?.textContent?.trim() || '';
+                markMistake(pointer.slide, pointer.word + 1);
+
+                say(expected
+                    ? `سمعنا «${clean}» — الكلمة المطلوبة «${expected}» ؛ أعدها ثم كمّل.`
+                    : 'سمعنا كلمة غير متوقعة — أعد الكلمة المظللة.');
             }
         };
 
@@ -557,9 +576,9 @@ if (root) {
             if (reason === 'network') {
                 networkErrors += 1;
 
-                if (networkErrors >= 3) {
-                    say('التسميع السريع ما قدر يتصل بخدمة التعرّف — تأكد من النت أو استخدم المحرك الدقيق، وتقدر تكشف الآية وتقيّمها يدوياً.');
-                    stop(false);
+                // خدمة تعرّف المتصفح غير متاحة (شائع في متصفحات التطبيقات) — المحرك الدقيق فوراً
+                if (networkErrors === 1) {
+                    window.setTimeout(() => goPrecise('خدمة التعرّف السريع غير متاحة — نجهّز المحرك الدقيق…'), 400);
                 }
             }
         };
@@ -580,6 +599,30 @@ if (root) {
             return false;
         }
 
+        // التعرّف السريع يعتمد على خدمة المتصفح: إذا ما التقط شيئاً ننتقل للمحرك الدقيق
+        const goPrecise = (reason) => {
+            if (state.fallback !== recognition) return;
+
+            say(reason);
+            state.fallback = null;
+            state.running = false;
+            window.clearTimeout(fastTimer);
+            window.clearInterval(reminderTimer);
+
+            try {
+                recognition.onend = null;
+                recognition.onerror = null;
+                recognition.stop();
+            } catch (error) {
+                // تجاهل
+            }
+
+            stopBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            state.runToken += 1;
+            startPrecise(state.runToken);
+        };
+
         if (state.currentSlide === -1) showSlide(slide);
 
         state.fallback = recognition;
@@ -594,6 +637,27 @@ if (root) {
         say(fast
             ? 'بدأ التسميع… اتلُ بصوت واضح.'
             : 'المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
+
+        // لا شيء وصل خلال 15 ثانية ⇒ نجهّز المحرك الدقيق تلقائياً
+        fastTimer = window.setTimeout(() => {
+            if (!gotWords) goPrecise('التعرّف السريع ما التقط صوتك — نجهّز المحرك الدقيق…');
+        }, 15000);
+        state.fastTimer = fastTimer;
+
+        // تذكير بالكلمة التالية إذا مرّ وقت بلا تقدّم
+        reminderTimer = window.setInterval(() => {
+            if (state.fallback !== recognition || live.done) return;
+
+            if (Date.now() - lastAcceptedAt < 9000) return;
+
+            const next = wordsOf(pointer.slide)[pointer.word]?.textContent?.trim();
+
+            if (!next) return;
+
+            lastAcceptedAt = Date.now();
+            say(`تذكير: الكلمة التالية «${next}» — اقرأها ثم كمّل.`);
+        }, 4000);
+        state.reminderTimer = reminderTimer;
 
         return true;
     }
@@ -641,6 +705,10 @@ if (root) {
             if (startFallback(true)) return;
         }
 
+        await startPrecise(token);
+    }
+
+    async function startPrecise(token) {
         startBtn.disabled = true;
         progressWrap.classList.remove('hidden');
         barEl.style.width = '0%';
@@ -854,6 +922,9 @@ if (root) {
         state.runToken += 1;
         state.running = false;
         stopLive();
+
+        window.clearTimeout(state.fastTimer);
+        window.clearInterval(state.reminderTimer);
 
         if (state.fallback) {
             const recognition = state.fallback;

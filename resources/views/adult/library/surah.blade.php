@@ -1659,8 +1659,19 @@ document.addEventListener('DOMContentLoaded', () => {
         engine.interimResults = true;
         engine.maxAlternatives = 1;
 
+        // لو ما بدأ الالتقاط على هذا المتصفح نوقف ونقول السبب بدل زر يبدو ميتاً
+        let started = false;
+        const startGuard = window.setTimeout(() => {
+            if (recognition !== engine || started) return;
+            showAlert('ما قدرنا نبدأ التعرّف الصوتي على هذا المتصفح — افتح الموقع في Chrome، أو اسمح بالمايك من علامة القفل بجانب العنوان.');
+            stopListening();
+        }, 8000);
+
         engine.onstart = () => {
             if (recognition !== engine) return;
+
+            started = true;
+            window.clearTimeout(startGuard);
 
             // كل جلسة استماع ترقّم نتائجها من جديد — نبدأ العد من الصفر حتى لا تُتجاهل أول الكلمات
             interimConsumed = new Map();
@@ -1868,6 +1879,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         window.rosookhStopAudio?.();
+        micBtn.textContent = 'نجهّز المايك…';
         startListening();
     });
 
@@ -2384,8 +2396,18 @@ document.addEventListener('DOMContentLoaded', () => {
         engine.interimResults = true;
         engine.maxAlternatives = 1;
 
+        let started = false;
+        const startGuard = window.setTimeout(() => {
+            if (recognition !== engine || started) return;
+            showAlert('ما قدرنا نبدأ التعرّف الصوتي على هذا المتصفح — افتح الموقع في Chrome، أو اسمح بالمايك من علامة القفل بجانب العنوان.');
+            stopListening();
+        }, 8000);
+
         engine.onstart = () => {
             if (recognition !== engine) return;
+
+            started = true;
+            window.clearTimeout(startGuard);
 
             // كل جلسة استماع ترقّم نتائجها من جديد — نصفّر العدّ حتى لا تُتجاهل أول الكلمات
             interimConsumed = new Map();
