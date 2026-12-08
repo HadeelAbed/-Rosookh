@@ -907,6 +907,8 @@ document.addEventListener('DOMContentLoaded', () => {
         window.__micStarted = false;
         window.__micSilentShown = false;
         window.__srvNoticeShown = false;
+        window.__micAnyWord = false;
+        window.__micListeningSince = Date.now();
         bootRecognition();
     }
 
@@ -961,6 +963,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             lastHeardAt = Date.now();
             window.__micHeard = true;
+            window.__micAnyWord = true;
 
             let interim = '';
 
@@ -1092,7 +1095,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // حماية: أحياناً تبقى جلسة الاستماع مفتوحة بدون أي نتيجة — نعيد تشغيلها بدل أن تعلّق.
     setInterval(() => {
-        if (!listening || activeMicIndex === null || !recognition) return;
+        if (!listening || activeMicIndex === null) return;
+
+        // مرّت ثوانٍ بلا كلمة واحدة منذ بدء الاستماع (حتى لو أعاد كروم تشغيل الجلسة):
+        // نتحوّل إلى الخدمة البديلة بدل الدوران بلا نتيجة
+        if (!window.__micAnyWord && Date.now() - (window.__micListeningSince || 0) > 9000) {
+            startServerMode();
+            return;
+        }
+
+        if (!recognition) return;
 
         if (Date.now() - lastHeardAt > 12000) {
             bootRecognition();
@@ -1106,6 +1118,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let srvActive = false;
     let srvPending = '';
     let srvTimer = null;
+    let srvAudio = null;
+    let srvAnalyser = null;
+    let srvMeter = null;
+    let srvPeak = 0;
 
     function serverSupported() {
         return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
@@ -1116,6 +1132,15 @@ document.addEventListener('DOMContentLoaded', () => {
         srvPending = '';
         clearTimeout(srvTimer);
         srvTimer = null;
+        clearInterval(srvMeter);
+        srvMeter = null;
+        srvPeak = 0;
+
+        if (srvAudio) {
+            try { srvAudio.close(); } catch (error) {}
+            srvAudio = null;
+            srvAnalyser = null;
+        }
 
         if (srvStream) {
             srvStream.getTracks().forEach(track => {
@@ -1156,6 +1181,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             srvStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+            // قياس مستوى الصوت: المقاطع الصامتة لا تُرسل (تفريغ الصمت يخترع كلمات)
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+                if (AudioCtx) {
+                    srvAudio = new AudioCtx();
+                    srvAnalyser = srvAudio.createAnalyser();
+                    srvAnalyser.fftSize = 1024;
+                    srvAudio.createMediaStreamSource(srvStream).connect(srvAnalyser);
+
+                    if (srvAudio.state === 'suspended' && srvAudio.resume) {
+                        srvAudio.resume().catch(() => {});
+                    }
+                }
+            } catch (error) {
+                srvAudio = null;
+                srvAnalyser = null;
+            }
         } catch (error) {
             srvActive = false;
             srvStream = null;
@@ -1190,11 +1234,30 @@ document.addEventListener('DOMContentLoaded', () => {
             const parts = [];
             let recorder = null;
             let settled = false;
+            srvPeak = 0;
+
+            const buffer = srvAnalyser ? new Float32Array(srvAnalyser.fftSize) : null;
+
+            clearInterval(srvMeter);
+            srvMeter = srvAnalyser ? setInterval(() => {
+                srvAnalyser.getFloatTimeDomainData(buffer);
+
+                let peak = 0;
+
+                for (let i = 0; i < buffer.length; i++) {
+                    const value = Math.abs(buffer[i]);
+                    if (value > peak) peak = value;
+                }
+
+                if (peak > srvPeak) srvPeak = peak;
+            }, 100) : null;
 
             const finish = (blob) => {
                 if (settled) return;
                 settled = true;
-                resolve(blob);
+                clearInterval(srvMeter);
+                srvMeter = null;
+                resolve(blob ? { blob, peak: srvPeak } : null);
             };
 
             try {
@@ -1244,10 +1307,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 break;
             }
 
-            const blob = await recordChunk(3);
+            const chunk = await recordChunk(3);
 
             if (!srvActive || !listening || activeMicIndex === null) break;
-            if (!blob || blob.size < 1500) continue; // صمت أو ضجيج ضعيف
+            if (!chunk || !chunk.blob || chunk.blob.size < 1500) continue; // صمت
+            if (chunk.peak < 0.015) continue; // بلا صوت مسموع: لا نرسله
+
+            const blob = chunk.blob;
 
             try {
                 const audio = await blobToBase64(blob);
