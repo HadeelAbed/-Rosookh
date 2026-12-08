@@ -44,14 +44,12 @@
                 </div>
             </div>
 
-            <!-- تسميع دقيق على الجهاز (Tilawa) — تجريبي -->
+            <!-- التسميع بالصوت (تعرّف المتصفح المدمج) -->
             <div id="tilawa-pilot"
                  class="mt-5 rounded-2xl border border-rosookh-primary/25 bg-rosookh-bgDeep/50 p-4"
                  data-surah="{{ $surah->number }}"
                  data-from="{{ $ayahs->first()?->number_in_surah ?? 1 }}"
-                 data-to="{{ $ayahs->last()?->number_in_surah ?? 1 }}"
-                 data-tier="{{ config('services.tilawa.tier') }}"
-                 data-asset-base="{{ config('services.tilawa.asset_base') }}">
+                 data-to="{{ $ayahs->last()?->number_in_surah ?? 1 }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-rosookh-primary">

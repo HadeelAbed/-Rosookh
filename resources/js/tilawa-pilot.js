@@ -1,464 +1,68 @@
-// تسميع دقيق على الجهاز (Tilawa) — Pilot
-// يشتغل على صفحة التسميع فقط: يتابع القارئ آية بكلمة، ويعلّم الكلمات الناقصة أو المختلفة.
-// المحرك يُحمَّل عند الضغط فقط حتى لا يثقل الصفحة.
+// تسميع بالصوت على متصفح المستخدم (بدون أي محرك خارجي أو تنزيل)
+// يتابع القارئ آية بكلمة، ويعلّم الكلمة الناقصة أو المختلفة.
+//
+// المحرك هو SpeechRecognition المدمج في كروم/سفاري: يلتقط أول بأول بلا تنزيل،
+// ويُعاد تشغيله تلقائياً لأن كروم يقطع الجلسة بعد صمت.
 
 const root = document.getElementById('tilawa-pilot');
 
 if (root) {
-    const libraryMode = root.dataset.mode === 'library';
     const startBtn = root.querySelector('[data-tilawa-start]');
     const stopBtn = root.querySelector('[data-tilawa-stop]');
     const statusEl = root.querySelector('[data-tilawa-status]');
-    const progressWrap = root.querySelector('[data-tilawa-progress]');
-    const barEl = root.querySelector('[data-tilawa-bar]');
     const liveWrap = root.querySelector('[data-tilawa-live]');
     const liveText = root.querySelector('[data-tilawa-live-text]');
     const levelWrap = root.querySelector('[data-tilawa-level-wrap]');
     const levelBar = root.querySelector('[data-tilawa-level]');
     const micTestBtn = root.querySelector('[data-tilawa-mic-test]');
 
-    const slides = Array.from(document.querySelectorAll(libraryMode ? '.ayah-item' : '.recite-ayah'));
-    const ayahNumbers = slides.map((slide) => Number(slide.dataset.ayahNumber));
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    const MISTAKE_LABELS = {
-        wrong_word: 'كلمة مختلفة',
-        omitted_word: 'كلمة ناقصة',
-        added_word: 'كلمة زايدة',
-        skipped_passage: 'مقطع متخطّى',
-    };
+    // الحروف المقطّعة تُعرض مكتملة ولا تُطلب من القارئ
+    const DISCONNECTED = ['الم', 'المص', 'المر', 'كهيعص', 'طه', 'طسم', 'طس', 'يس', 'ص', 'حم', 'عسق', 'حمعسق', 'ق', 'ن'];
+
+    const slides = Array.from(document.querySelectorAll('.recite-ayah'));
+    const slideWords = [];
 
     const state = {
-        sdk: null,
-        tilawa: null,
-        session: null,
-        mic: null,
-        fallback: null,
-        runToken: 0,
         running: false,
-        currentSlide: -1,
+        recognition: null,
+        restartTimer: null,
+        restartFailures: 0,
+        silentRestarts: 0,
+        interimConsumed: new Map(),
+        slide: 0,
+        pointer: 0,
+        attempts: 0,
         mistakes: {},
+        lastHeardAt: 0,
+        lastLiveWriteAt: 0,
+        advanceTimer: null,
     };
-    let libraryStartPromise = null;
 
     function say(text) {
-        statusEl.textContent = text;
+        if (statusEl) statusEl.textContent = text;
     }
 
-    // مؤشر حي: مستوى صوت المايك + متابعة آخر حدث، حتى يكون واضح هل بنلقط صوت ولا لا.
-    const live = { raf: null, wired: [], watchdog: null, lastLoud: 0, lastEvent: 0, done: false };
-
-    function levelOf(analyser, samples) {
-        analyser.getFloatTimeDomainData(samples);
-
-        let sum = 0;
-        for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
-
-        return Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
+    function liveLine(text) {
+        if (liveText) liveText.textContent = text;
     }
 
-    // مؤشر المستوى يجي من المحرك نفسه (onLevel بـdBFS) — يشتغل على الجوال بلا AnalyserNode
-    function showLevel(db) {
-        levelWrap.classList.remove('hidden');
-
-        const pct = Math.max(0, Math.min(100, Math.round((Number(db) + 60) * 2)));
-        levelBar.style.width = pct + '%';
-
-        if (pct >= 8) live.lastLoud = Date.now();
-    }
-
-    function startLive() {
-        liveWrap.classList.remove('hidden');
-        liveWrap.classList.add('flex');
-        levelBar.style.width = '0%';
-        live.lastEvent = Date.now();
-        live.lastLoud = 0;
-        live.done = false;
-        liveText.textContent = 'أنا أسمعك… اقرأ بصوت واضح.';
-
-        live.watchdog = window.setInterval(() => {
-            if (!state.running || live.done) return;
-
-            const now = Date.now();
-
-            // بدون مؤشر صوت: نعتمد على أحداث المحرك حتى ما نطفي القارئ اللي عم يتلا
-            if (!live.lastLoud) {
-                liveText.textContent = now - live.lastEvent > 9000
-                    ? 'ما وصلنا أي صوت من المايك — تأكد أنه مفتوح ومش مكتوم.'
-                    : 'أنا أسمعك… كمّل التلاوة.';
-
-                return;
-            }
-
-            if (now - live.lastLoud > 6000) {
-                liveText.textContent = 'الصوت واصل، بس في سكوت ' + Math.round((now - live.lastLoud) / 1000) + ' ثوان — اقرأ بصوت أوضح.';
-            } else if (now - live.lastEvent > 12000) {
-                liveText.textContent = 'أسمع صوتك، بس المحرك لسا ما تعرّف على كلمة — اقرأ أوضح وبتمهّل.';
-            } else {
-                liveText.textContent = 'أنا أسمعك… كمّل التلاوة.';
-            }
-        }, 2000);
-    }
-
-    function stopLive() {
-        window.clearInterval(live.watchdog);
-        live.watchdog = null;
-        window.cancelAnimationFrame(live.raf);
-        live.raf = null;
-
-        live.wired.forEach((node) => {
-            try {
-                node.disconnect();
-            } catch (error) {
-                // العقدة ممكن تكون مفصولة أصلاً
-            }
-        });
-
-        live.wired = [];
-        levelBar.style.width = '0%';
-        levelWrap.classList.add('hidden');
-        liveWrap.classList.add('hidden');
-        liveWrap.classList.remove('flex');
-    }
-
-    // تجربة سريعة بدون تحميل المحرك: 5 ثوان تثبت إذا المايك يلقط صوت ولا لا.
-    async function testMicrophone() {
-        if (state.running) return;
-
-        micTestBtn.disabled = true;
-        say('نختبر الميكروفون… اتكلم بصوت عادي 5 ثوان.');
-
-        let stream = null;
-        let context = null;
-
-        // لو ما رد المتصفح على طلب الان، نرجّع الزر ونوضّح بدل ما يضل معلّق
-        const request = navigator.mediaDevices.getUserMedia({ audio: true });
-        const timeout = new Promise((resolve, reject) => {
-            window.setTimeout(() => {
-                const error = new Error('لم يصل رد من المتصفح بخصوص إذن الميكروفون.');
-                error.name = 'MicrophoneError';
-                error.reason = 'timeout';
-                reject(error);
-            }, 20000);
-        });
-
-        try {
-            stream = await Promise.race([request, timeout]);
-            context = new (window.AudioContext || window.webkitAudioContext)();
-            await context.resume?.();
-        } catch (error) {
-            // لو وصل الستريم بعد المهلة، نسكّر التراكات حتى ما يبقى المايك مفتوح
-            request.then((late) => late.getTracks().forEach((track) => track.stop())).catch(() => {});
-            micTestBtn.disabled = false;
-            await microphoneFailed(error);
-
-            return;
-        }
-
-        const analyser = context.createAnalyser();
-        analyser.fftSize = 1024;
-
-        const source = context.createMediaStreamSource(stream);
-        source.connect(analyser);
-
-        const samples = new Float32Array(analyser.fftSize);
-        const startedAt = Date.now();
-        let peak = 0;
-        let raf = null;
-
-        levelWrap.classList.remove('hidden');
-
-        const tick = () => {
-            const pct = levelOf(analyser, samples);
-            peak = Math.max(peak, pct);
-            levelBar.style.width = pct + '%';
-
-            if (Date.now() - startedAt < 5000) {
-                raf = window.requestAnimationFrame(tick);
-            }
-        };
-
-        tick();
-
-        window.setTimeout(async () => {
-            window.cancelAnimationFrame(raf);
-
-            try {
-                source.disconnect();
-                analyser.disconnect();
-            } catch (error) {
-                // تم الفصل
-            }
-
-            stream.getTracks().forEach((track) => track.stop());
-            await context.close?.();
-
-            levelBar.style.width = '0%';
-            levelWrap.classList.add('hidden');
-            micTestBtn.disabled = false;
-
-            say(peak >= 10
-                ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). اضغط «ابدأ التسميع».'
-                : 'الميكروفون مفتوح بس ما وصلنا صوت — تأكد من اختيار المايك الصحيح أو قرّب منه.');
-        }, 5100);
-    }
-
-    micTestBtn?.addEventListener('click', testMicrophone);
-
-    // عند الفشل نعرض تفاصيل قابلة للنسخ حتى نعرف السبب الحقيقي بدل تخمينه.
-    function showDiagnostics(text) {
-        const box = root.querySelector('[data-tilawa-detail]');
-        const copy = root.querySelector('[data-tilawa-copy]');
-
-        if (box) {
-            box.textContent = text;
-            box.classList.remove('hidden');
-        }
-
-        if (copy) {
-            copy.classList.remove('hidden');
-            copy.onclick = async () => {
-                try {
-                    await navigator.clipboard.writeText(text);
-                    copy.textContent = 'تم النسخ ✓';
-                } catch (error) {
-                    copy.textContent = 'حدّد النص وانسخه يدوياً';
-                }
-            };
-        }
-    }
-
-    // فحص بديهي قبل تنزيل المحرك: نوضّح للمستخدم ليش ما رح يشتغل بدل رسالة مبهمة.
-    function environmentIssue() {
-        const ua = navigator.userAgent || '';
-
-        // متصفحات التطبيقات (واتساب/فيسبوك/إنستغرام…) ما تسمح بالمايك أصلاً
-        if (/FBAN|FBAV|FBIOS|Instagram|Line\/|WhatsApp|Twitter|Snapchat|MicroMessenger|;\s*wv\)/i.test(ua)) {
-            return 'افتح رُسوخ من متصفح الجوال نفسه (Safari أو Chrome) — المتصفح اللي جوات واتساب/فيسبوك ما يسمح بالمايك.';
-        }
-
-        if (!window.isSecureContext) {
-            return 'لازم تفتح الصفحة عبر https أو localhost حتى يسمح المتصفح بالميكروفون.';
-        }
-
-        // التسميع يشتغل بتعرّف الصوت المدمج في المتصفح — ما نطلب منه WebAssembly الثقيل
-        if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
-            return 'هذا المتصفح ما يدعم التعرّف الصوتي — افتح رُسوخ في كروم أو سفاري محدّث.';
-        }
-
-        return null;
-    }
-
-    function wordsOf(index) {
-        return Array.from(slides[index]?.querySelectorAll(libraryMode ? '.ayah-word' : '.recite-word') || []);
-    }
-
-    function revealSlide(index) {
-        const slide = slides[index];
-        if (!slide) return;
-
-        if (libraryMode) return;
-
-        const box = slide.querySelector('[data-revealed]');
-        if (box) {
-            box.dataset.revealed = 'true';
-            box.classList.remove('bg-rosookh-secondary/30', 'hover:bg-rosookh-secondary/50');
-        }
-        box?.querySelector('.hidden-text-overlay')?.classList.add('hidden');
-        slide.querySelector('.actual-text')?.classList.remove('hidden');
-    }
-
-    function showSlide(index) {
-        if (index === state.currentSlide) return;
-
-        if (!libraryMode) {
-            slides.forEach((slide, i) => slide.classList.toggle('hidden', i !== index));
-        }
-        state.currentSlide = index;
-        if (!libraryMode) revealSlide(index);
-        slides[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        const bar = document.getElementById('progress-bar');
-        const text = document.getElementById('progress-text');
-        if (bar) bar.style.width = (((index + 1) / slides.length) * 100) + '%';
-        if (text) text.textContent = `${index + 1} من ${slides.length}`;
-    }
-
-    function markWordsUpTo(index, wordNumber) {
-        const list = wordsOf(index);
-        const upto = Math.min(Number(wordNumber) || 0, list.length);
-
-        for (let i = 0; i < upto; i++) {
-            const span = list[i];
-            if (span.classList.contains(libraryMode ? 'is-tasmee-bad' : 'is-bad')) continue;
-            span.classList.remove('is-hidden');
-            span.classList.add(libraryMode ? 'is-tasmee-ok' : 'is-ok');
-        }
-    }
-
-    function markMistake(index, wordNumber) {
-        const list = wordsOf(index);
-        const span = list[Math.max(0, (Number(wordNumber) || 1) - 1)];
-        if (!span) return;
-
-        span.classList.remove('is-hidden', libraryMode ? 'is-tasmee-ok' : 'is-ok');
-        span.classList.add(libraryMode ? 'is-tasmee-bad' : 'is-bad');
-
-        // بعد التنبيه ترجع الكلمة مخفية (غير مقروءة) حتى يعيدها القارئ
-        window.setTimeout(() => {
-            span.classList.remove(libraryMode ? 'is-tasmee-bad' : 'is-bad');
-            span.classList.add(libraryMode ? 'is-tasmee-hidden' : 'is-hidden');
-        }, 1800);
-    }
-
-    function rateSlide(index) {
-        if (libraryMode) return;
-        const mistakes = state.mistakes[index] || 0;
-        const rating = mistakes === 0 ? 'perfect' : mistakes <= 2 ? 'good' : 'needs_work';
-
-        slides[index]?.querySelector(`.recite-rating-btn[data-rating="${rating}"]`)?.click();
-    }
-
-    function handlePosition(expected) {
-        if (!expected) return;
-
-        live.lastEvent = Date.now();
-
-        const index = ayahNumbers.indexOf(Number(expected.ayah));
-        if (index === -1) return;
-
-        // ما خلّصه القارئ من آيات يتقيّم تلقائياً حسب عدد التنبيهات
-        if (state.currentSlide !== -1 && index > state.currentSlide) {
-            for (let i = state.currentSlide; i < index; i++) rateSlide(i);
-        }
-
-        showSlide(index);
-        markWordsUpTo(index, expected.word);
-
-        const wordsInAyah = wordsOf(index).length;
-        if (index === slides.length - 1 && Number(expected.word) >= wordsInAyah) {
-            live.done = true;
-            liveText.textContent = 'سمعناك ✓ — الآية كاملة.';
-            say('سمعناك ✓ — اضغط «أنهيت التسميع».');
-        }
-    }
-
-    function handleChecker(event) {
-        const ayah = Number(event.location?.ayah);
-        const index = ayahNumbers.indexOf(ayah);
-        if (index === -1) return;
-
-        state.mistakes[index] = (state.mistakes[index] || 0) + 1;
-        markMistake(index, event.location?.word);
-
-        const label = MISTAKE_LABELS[event.errorClass] || 'كلمة تحتاج مراجعة';
-        say(`تنبيه: ${label} في الآية ${ayah} — كمّل ولا توقف.`);
-    }
-
-    function handleEvent(event) {
-        if (event.type === 'position') {
-            handlePosition(event.expected || event.observed?.[0]?.word);
-        } else if (event.type === 'checker' && event.state === 'confirmed') {
-            handleChecker(event);
-        }
-    }
-
-    async function microphoneDenied() {
-        try {
-            const status = await navigator.permissions.query({ name: 'microphone' });
-
-            return status.state === 'denied';
-        } catch (error) {
-            return false;
-        }
-    }
-
-    async function microphoneFailed(error) {
-        window.__tilawaPilotError = error;
-        console.error('[tilawa-pilot] microphone failed', error);
-
-        // نوقف أولاً حتى لا تستبدل رسالة الإيقاف سبب الفشل
-        await stop(false);
-
-        const reason = error?.reason || '';
-        const message = reason === 'denied'
-            ? 'الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون/القفل بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.'
-            : reason === 'insecure-context'
-                ? 'الميكروفون يحتاج فتح الصفحة عبر https أو localhost.'
-                : reason === 'timeout'
-                    ? 'المتصفح لسا ينتظر إذن الميكروفون — اضغط «السماح» في النافذة اللي فوق، أو من أيقونة القفل بجانب العنوان، وبعدين جرّب من جديد.'
-                    : 'ما قدرنا نفتح الميكروفون (' + (reason || error?.message || 'سبب غير معروف') + '). تأكد أنه موصول ومش مستخدم بتطبيق ثاني.';
-
-        showDiagnostics([
-            'stage: microphone',
-            'name: ' + (error?.name || '-'),
-            'reason: ' + (reason || '-'),
-            'message: ' + (error?.message || '-'),
-        ].join('\n'));
-
-        say(message);
-    }
-
-    function lockLegacyMic(locked) {
-        document.querySelectorAll(libraryMode ? '.ayah-mic-btn, #inline-mic, #tasmee-mic' : '.recite-mic-btn').forEach((btn) => {
-            btn.disabled = locked;
-            btn.classList.toggle('opacity-40', locked);
-        });
-    }
-
-    // ملف المرجع محجوب على الاستضافة بصيغة .json، فننزّله بصيغة .dat ونمرّره للمحرك جاهزاً
-    async function loadReference(assetBase) {
-        const url = (assetBase || '/tilawa/v2/') + 'reference/ref-v3.dat';
-
-        const read = async (response) => {
-            try {
-                return await response.json();
-            } catch (error) {
-                return null;
-            }
-        };
-
-        try {
-            if ('caches' in window) {
-                const cache = await caches.open('tilawa-reference-v1');
-                let response = await cache.match(url);
-
-                if (!response) {
-                    response = await fetch(url);
-                    if (!response.ok) return null;
-                    cache.put(url, response.clone()).catch(() => {});
-                }
-
-                return await read(response);
-            }
-
-            const response = await fetch(url);
-
-            return response.ok ? await read(response) : null;
-        } catch (error) {
-            console.warn('[tilawa-pilot] reference unavailable', error);
-
-            return null;
-        }
-    }
-
-    // ===== تسميع سريع احتياطي: تعرّف المتصفح نفسه إذا فشل/تأخر تحميل المحرّك =====
-    function normalizeWord(text) {
-        return (text || '')
-            .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g, '')
-            .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+    // ===== تطبيع الكلمات ومطابقتها =====
+
+    function normalizeArabic(input) {
+        return (input || '')
+            .replace(/\u0670/g, '\u0627')
+            .replace(/[\u0610-\u061A\u064B-\u065F\u06D6-\u06ED\u0640]/g, '')
+            .replace(/[\u0671\u0623\u0625\u0622]/g, '\u0627')
             .replace(/\u0649/g, '\u064A')
             .replace(/\u0629/g, '\u0647')
-            .replace(/\u06CC/g, '\u064A')
-            .replace(/\u06A9/g, '\u0643')
+            .replace(/\u0624/g, '\u0648')
+            .replace(/\u0626/g, '\u064A')
+            .replace(/\u0621/g, '')
             .replace(/[^\u0621-\u064A\s]/g, ' ')
             .replace(/\s+/g, ' ')
             .trim();
-    }
-
-    // التسميع يبدأ دائماً بمحرّك التعرّف المدمج في المتصفح: يلتقط الكلمات أولاً بأول
-    // وبلا أي تنزيل. المحرك الدقيق (~50 ميجا) كان يعلّق الجوال قبل أول كلمة.
-    function preferFastEngine() {
-        return true;
     }
 
     function levenshtein(a, b) {
@@ -487,9 +91,11 @@ if (root) {
         return previous[n];
     }
 
-    // تعرّف المتصفح يكتب الكلمة بصيغة قريبة لا مطابقة (حركات، مدّ، همزات):
-    // نقبل التشابه القريب، وإلا ما تُحسب ولا كلمة صحيحة.
-    function wordsMatch(heard, expected) {
+    function skeleton(word) {
+        return word.replace(/[اوي]/g, '');
+    }
+
+    function isMatch(heard, expected) {
         if (!heard || !expected) return false;
         if (heard === expected) return true;
         if (expected.length < 3) return false;
@@ -498,250 +104,464 @@ if (root) {
 
         if (levenshtein(heard, expected) <= allowed) return true;
 
-        // تكتب بلا حروف المدّ: «مالك» ↔ «ملك»، «سليمان» ↔ «سليمن»
         if (expected.length >= 4) {
-            const strip = (w) => w.replace(/[اوي]/g, '');
-            const a = strip(heard);
-            const b = strip(expected);
+            const heardRoot = skeleton(heard);
+            const expectedRoot = skeleton(expected);
 
-            if (a && a === b) return true;
-            if (a.length >= 4 && b.length >= 4 && levenshtein(a, b) <= 1) return true;
+            if (heardRoot.length >= 3 && heardRoot === expectedRoot) return true;
         }
 
         return false;
     }
 
-    function startFallback(fast = false) {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    slides.forEach((slide, index) => {
+        const list = [];
 
-        if (!SpeechRecognition) return false;
+        slide.querySelectorAll('.recite-word').forEach((span) => {
+            const norm = normalizeArabic(span.textContent);
 
-        const slide = Math.max(state.currentSlide, 0);
-        const pointer = { slide, word: 0 };
-
-        const finishSlide = () => {
-            live.done = true;
-            liveText.textContent = 'سمعناك ✓ — الآية كاملة.';
-            if (!libraryMode) rateSlide(pointer.slide);
-            say('سمعناك ✓ — اضغط «أنهيت التسميع».');
-
-            // في المهام متعددة الآيات ننتقل للآية التالية تلقائياً
-            if (pointer.slide < slides.length - 1) {
-                window.setTimeout(() => {
-                    pointer.slide += 1;
-                    pointer.word = 0;
-                    showSlide(pointer.slide);
-                    live.done = false;
-                    liveText.textContent = 'كمّل الآية التالية…';
-                }, 1500);
+            if (norm && !DISCONNECTED.includes(norm)) {
+                list.push({ span, norm });
+            } else {
+                span.classList.remove('is-hidden');
+                span.classList.add('is-ok');
             }
-        };
+        });
 
-        let gotWords = false;
-        let lastAcceptedAt = Date.now();
-        let lastMistakeAt = 0;
-        let fastTimer = null;
-        let reminderTimer = null;
+        slideWords[index] = list;
+    });
 
-        const acceptToken = (raw) => {
-            const clean = normalizeWord(raw);
-            if (!clean) return;
+    const wordsOf = (index) => slideWords[index] || [];
 
-            const list = wordsOf(pointer.slide);
-            const words = list.map((span) => normalizeWord(span.textContent));
+    function revealSlide(index) {
+        const slide = slides[index];
+        if (!slide) return;
 
-            for (let look = 0; look < 5; look++) {
-                const index = pointer.word + look;
-                // نهاية الآية: نكمل لتنبيه الكلمة الخطأ بدل الخروج بصمت
-                if (index >= words.length) break;
+        const box = slide.querySelector('[data-revealed]');
+        if (box) {
+            box.dataset.revealed = 'true';
+            box.classList.remove('bg-rosookh-secondary/30', 'hover:bg-rosookh-secondary/50');
+        }
 
-                if (wordsMatch(clean, words[index])) {
-                    pointer.word = index + 1;
-                    live.lastEvent = Date.now();
-                    lastAcceptedAt = Date.now();
-                    gotWords = true;
-                    markWordsUpTo(pointer.slide, pointer.word);
+        box?.querySelector('.hidden-text-overlay')?.classList.add('hidden');
+        slide.querySelector('.actual-text')?.classList.remove('hidden');
+    }
 
-                    if (pointer.word >= words.length) finishSlide();
+    function focusSlide(index) {
+        state.slide = index;
+        revealSlide(index);
+        slides[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-                    return;
+        const bar = document.getElementById('progress-bar');
+        const text = document.getElementById('progress-text');
+
+        if (bar) bar.style.width = (((index + 1) / slides.length) * 100) + '%';
+        if (text) text.textContent = `${index + 1} من ${slides.length}`;
+    }
+
+    function markOk(entry) {
+        entry.span.classList.remove('is-hidden', 'is-bad');
+        entry.span.classList.add('is-ok');
+    }
+
+    function markMissed(entry) {
+        entry.span.classList.remove('is-hidden', 'is-ok');
+        entry.span.classList.add('is-bad');
+
+        // بعد التنبيه ترجع الكلمة مخفية حتى يعيدها القارئ
+        window.setTimeout(() => {
+            entry.span.classList.remove('is-bad');
+            entry.span.classList.add('is-hidden');
+        }, 1800);
+    }
+
+    function rateSlide(index) {
+        const mistakes = state.mistakes[index] || 0;
+        const rating = mistakes === 0 ? 'perfect' : mistakes <= 2 ? 'good' : 'needs_work';
+
+        slides[index]?.querySelector(`.recite-rating-btn[data-rating="${rating}"]`)?.click();
+    }
+
+    function finishSlide(index) {
+        const list = wordsOf(index);
+
+        list.forEach((entry) => {
+            entry.span.classList.remove('is-hidden', 'is-bad');
+            entry.span.classList.add('is-ok');
+        });
+
+        const heard = slides[index]?.querySelector('.recite-heard');
+        if (heard) {
+            heard.textContent = 'ما شاء الله! أتممت الآية.';
+            heard.classList.remove('text-rosookh-textMuted', 'text-rosookh-primary');
+            heard.classList.add('text-rosookh-leaf');
+        }
+
+        rateSlide(index);
+        liveLine('سمعناك ✓ — الآية كاملة.');
+
+        if (index >= slides.length - 1) {
+            say('سمعناك ✓ — اضغط «إيقاف» عند الانتهاء.');
+            return;
+        }
+
+        // ننتقل للآية التالية تلقائياً بعد لحظة
+        window.clearTimeout(state.advanceTimer);
+        state.advanceTimer = window.setTimeout(() => {
+            if (!state.running) return;
+
+            const next = index + 1;
+
+            wordsOf(next).forEach((entry) => {
+                entry.span.classList.remove('is-ok', 'is-bad');
+                entry.span.classList.add('is-hidden');
+            });
+
+            state.pointer = 0;
+            state.attempts = 0;
+            focusSlide(next);
+            liveLine('كمّل الآية التالية…');
+            say('الآية التالية — اتلُ بصوت واضح.');
+        }, 1500);
+    }
+
+    // قاعدة الالتقاط:
+    //  - المؤقت لا يلوّن أحمر ولا يحرّك المؤشر إلا عند تطابق.
+    //  - لو لم تطابق الكلمة التالية نبحث عنها في الكلمات القادمة (٣ كلمات)،
+    //    لأن المتعرّف كثيراً ما يدمج كلمة أو يقفزها.
+    function consumeWords(heardWords, isFinal) {
+        const index = state.slide;
+        const list = wordsOf(index);
+        const lastWord = heardWords[heardWords.length - 1];
+        let processed = 0;
+
+        for (const word of heardWords) {
+            if (!state.running) break;
+            if (state.pointer >= list.length) break;
+
+            const current = list[state.pointer];
+            const next = list[state.pointer + 1];
+
+            if (isMatch(word, current.norm)) {
+                processed++;
+                markOk(current);
+                state.pointer++;
+                state.attempts = 0;
+            } else if (next && word === current.norm + next.norm) {
+                processed++;
+                markOk(current);
+                markOk(next);
+                state.pointer += 2;
+                state.attempts = 0;
+            } else if (state.pointer > 0 && isMatch(word, list[0].norm)) {
+                // بداية جديدة: أعاد الآية من أولها
+                processed++;
+                state.attempts = 0;
+                state.pointer = 0;
+
+                state.mistakes[index] = 0;
+
+                list.forEach((entry, i) => {
+                    if (i > 0) {
+                        entry.span.classList.remove('is-ok', 'is-bad');
+                        entry.span.classList.add('is-hidden');
+                    }
+                });
+
+                markOk(list[0]);
+                state.pointer = 1;
+            } else if (state.pointer > 0 && isMatch(word, list[state.pointer - 1].norm)) {
+                // تكرار للكلمة السابقة
+                processed++;
+            } else if (!isFinal && word === lastWord) {
+                // آخر كلمة في نتيجة مؤقتة قد تكون نصف منطوقة — ننتظر النهائية
+                break;
+            } else {
+                let ahead = 0;
+
+                for (let step = 1; step <= 3 && state.pointer + step < list.length; step++) {
+                    if (isMatch(word, list[state.pointer + step].norm)) {
+                        ahead = step;
+                        break;
+                    }
+                }
+
+                if (ahead > 0) {
+                    processed++;
+
+                    for (let step = 0; step < ahead; step++) {
+                        markMissed(list[state.pointer + step]);
+                        state.mistakes[index] = (state.mistakes[index] || 0) + 1;
+                    }
+
+                    state.pointer += ahead;
+                    markOk(list[state.pointer]);
+                    state.pointer++;
+                    state.attempts = 0;
+                } else if (!isFinal) {
+                    // نتيجة مؤقتة غير مستقرة — لا نحكم عليها
+                    processed++;
+                } else {
+                    // كلمة مفهومة لكنها ليست المطلوبة: نعلّمها حمراء ونوضّح الصحيحة
+                    processed++;
+                    state.attempts++;
+
+                    if (Date.now() - (state.lastMistakeAt || 0) > 2000) {
+                        state.lastMistakeAt = Date.now();
+                        state.mistakes[index] = (state.mistakes[index] || 0) + 1;
+                        markMissed(current);
+
+                        const heard = slides[index]?.querySelector('.recite-heard');
+                        if (heard) {
+                            heard.textContent = `سمعنا «${word}» — الكلمة المطلوبة «${current.span.textContent}».`;
+                            heard.classList.remove('text-rosookh-leaf');
+                            heard.classList.add('text-rosookh-primary');
+                        }
+
+                        say(`سمعنا «${word}» — الكلمة المطلوبة «${current.span.textContent}».`);
+                    }
                 }
             }
 
-            // كلمة مفهومة لكنها ليست التالية: تنبيه خطأ واضح + تعليم الكلمة الحمراء
-            if (clean.length >= 2 && Date.now() - lastMistakeAt > 2500) {
-                lastMistakeAt = Date.now();
-                const expected = list[pointer.word]?.textContent?.trim() || '';
-                markMistake(pointer.slide, pointer.word + 1);
-
-                say(expected
-                    ? `سمعنا «${clean}» — الكلمة المطلوبة «${expected}» ؛ أعدها ثم كمّل.`
-                    : 'سمعنا كلمة غير متوقعة — أعد الكلمة المظللة.');
+            if (state.pointer >= list.length) {
+                finishSlide(index);
+                break;
             }
+        }
+
+        return processed;
+    }
+
+    // ===== تشغيل/إعادة تشغيل محرك المتصفح =====
+
+    function bootRecognition() {
+        if (!state.running || !SR) return;
+
+        state.interimConsumed = new Map();
+        state.lastHeardAt = Date.now();
+        window.clearTimeout(state.restartTimer);
+        state.restartTimer = null;
+
+        if (state.recognition) {
+            try {
+                state.recognition.onend = null;
+                state.recognition.abort();
+            } catch (error) {
+                // تجاهل
+            }
+        }
+
+        const engine = new SR();
+        state.recognition = engine;
+
+        // العربية العامة تعمل على أجهزة أندرويد أكثر من ar-SA التي قد تبدأ صامتة
+        engine.lang = 'ar';
+        engine.continuous = true;
+        engine.interimResults = true;
+        engine.maxAlternatives = 1;
+
+        // لو ما بدأ الالتقاط فعلياً نوضّح السبب بدل زر يبدو ميتاً
+        let started = false;
+        const startGuard = window.setTimeout(() => {
+            if (state.recognition !== engine || started) return;
+
+            say('ما قدرنا نبدأ التعرّف الصوتي على هذا المتصفح — افتح الموقع في كروم وأعد المحاولة.');
+            stop(false);
+        }, 8000);
+
+        engine.onstart = () => {
+            if (state.recognition !== engine) return;
+
+            started = true;
+            window.clearTimeout(startGuard);
+            state.interimConsumed = new Map();
+            state.lastHeardAt = Date.now();
+            state.restartFailures = 0;
+            state.silentRestarts = 0;
         };
 
-        // النتائج المؤقتة تصل أثناء الكلام — نلتقط منها الكلمة التالية فوراً حتى لا
-        // تبدو المتابعة متأخرة. نكتفي بأقرب كلمتين حتى لا نقفز بتخمين بعيد.
-        const acceptInterim = (raw) => {
-            const clean = normalizeWord(raw);
-            if (!clean) return;
+        engine.onresult = (event) => {
+            if (state.recognition !== engine) return;
 
-            const list = wordsOf(pointer.slide);
-            const words = list.map((span) => normalizeWord(span.textContent));
+            state.lastHeardAt = Date.now();
+            liveWrap?.classList.remove('hidden');
 
-            for (let look = 0; look < 2; look++) {
-                const index = pointer.word + look;
-                if (index >= words.length) return;
-
-                if (wordsMatch(clean, words[index])) {
-                    pointer.word = index + 1;
-                    live.lastEvent = Date.now();
-                    lastAcceptedAt = Date.now();
-                    gotWords = true;
-                    markWordsUpTo(pointer.slide, pointer.word);
-
-                    if (pointer.word >= words.length) finishSlide();
-
-                    return;
-                }
-            }
-        };
-
-        const recognition = new SpeechRecognition();
-        recognition.lang = 'ar-SA';
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
-
-        recognition.onresult = (event) => {
             let interim = '';
 
             for (let i = event.resultIndex; i < event.results.length; i++) {
                 const result = event.results[i];
-                const text = result[0]?.transcript || '';
+                const transcript = result[0]?.transcript || '';
+                const heardWords = normalizeArabic(transcript).split(' ').filter(Boolean);
+                const already = state.interimConsumed.get(i) || 0;
+
+                if (state.running && heardWords.length > already) {
+                    const processed = consumeWords(heardWords.slice(already), Boolean(result.isFinal));
+                    state.interimConsumed.set(i, already + processed);
+                }
 
                 if (result.isFinal) {
-                    text.split(/\s+/).forEach(acceptToken);
+                    state.interimConsumed.delete(i);
                 } else {
-                    interim += ' ' + text;
-                    text.split(/\s+/).forEach(acceptInterim);
+                    interim += transcript + ' ';
                 }
             }
 
-            if (interim.trim() && !live.done) {
-                liveText.textContent = 'سمعناك: ' + interim.trim();
+            if (interim.trim() && state.running) {
+                // نكتب المؤقت مرة كل نصف ثانية حتى لا ترتجف الواجهة على الجوال
+                const now = Date.now();
+
+                if (now - state.lastLiveWriteAt > 500) {
+                    state.lastLiveWriteAt = now;
+                    liveLine('سمعناك: ' + interim.trim());
+                }
             }
         };
 
-        let networkErrors = 0;
+        engine.onerror = (event) => {
+            if (state.recognition !== engine) return;
 
-        recognition.onerror = (event) => {
             const reason = event.error || '';
 
+            if (reason === 'no-speech' || reason === 'aborted') return;
+
             if (reason === 'not-allowed' || reason === 'service-not-allowed' || reason === 'audio-capture') {
-                say('الميكروفون محظور أو مشغول. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، وسكّر أي تطبيق يستخدم المايك.');
+                say('الميكروفون محظور أو مشغول — اسمح به من أيقونة القفل بجانب العنوان، وسكّر أي تطبيق يستخدم المايك.');
                 stop(false);
 
                 return;
             }
 
-            // تعرّف المتصفح يحتاج إنترنت؛ إذا تكرر الخطأ نوقف بدل ما يظل يعيد المحاولة بصمت
             if (reason === 'network') {
-                networkErrors += 1;
-
-                // تعرّف المتصفح يحتاج إنترنت — ما نبدّل لمحرّك ينزّل ٥٠ ميجا
-                if (networkErrors >= 2) {
-                    say('خدمة التعرّف الصوتي ما وصلها إنترنت — تأكد من الاتصال، أو افتح الموقع في كروم محدّث.');
-                }
+                say('خدمة التعرّف الصوتي ما وصلها إنترنت — تأكد من الاتصال ثم أعد المحاولة.');
+                stop(false);
             }
         };
 
-        recognition.onend = () => {
-            if (!state.running || state.fallback !== recognition) return;
+        engine.onend = () => {
+            if (state.recognition !== engine) return;
 
-            try {
-                recognition.start();
-            } catch (error) {
-                // تجاهل
-            }
+            state.recognition = null;
+
+            if (!state.running) return;
+
+            scheduleRecognitionRestart();
         };
 
         try {
-            recognition.start();
+            engine.start();
         } catch (error) {
-            return false;
+            scheduleRecognitionRestart();
+        }
+    }
+
+    function scheduleRecognitionRestart() {
+        if (!state.running) return;
+
+        state.restartFailures++;
+
+        if (state.restartFailures > 10) {
+            stop(false);
+            say('انقطع الاتصال بالميكروفون — اضغط «ابدأ التسميع» من جديد.');
+
+            return;
         }
 
-        // التعرّف السريع يعتمد على خدمة المتصفح: إذا ما التقط شيئاً ننتقل للمحرك الدقيق
-        const goPrecise = (reason) => {
-            if (state.fallback !== recognition) return;
+        window.clearTimeout(state.restartTimer);
+        state.restartTimer = window.setTimeout(bootRecognition, Math.min(1200, 250 * state.restartFailures));
+    }
 
-            say(reason);
-            state.fallback = null;
-            state.running = false;
-            window.clearTimeout(fastTimer);
-            window.clearInterval(reminderTimer);
+    // جلسة تبقى مفتوحة بلا أي كلمة = معلّقة؛ نعيد تشغيلها، وبعد محاولتين نوضّح السبب
+    window.setInterval(() => {
+        if (!state.running || !state.recognition) return;
 
-            try {
-                recognition.onend = null;
-                recognition.onerror = null;
-                recognition.stop();
-            } catch (error) {
-                // تجاهل
-            }
+        if (Date.now() - state.lastHeardAt < 12000) return;
 
-            stopBtn.classList.add('hidden');
-            startBtn.classList.remove('hidden');
-            state.runToken += 1;
-            startPrecise(state.runToken);
-        };
+        state.silentRestarts++;
 
-        if (state.currentSlide === -1) showSlide(slide);
+        if (state.silentRestarts >= 2) {
+            stop(false);
+            say('المايك شغّال لكن ما وصلنا أي كلام — تأكد أن المتصفح يسمح بالمايك، أو افتح الموقع في كروم محدّث، ثم اضغط «ابدأ التسميع».');
 
-        state.fallback = recognition;
-        state.running = true;
-        window.tilawaPilotStop = () => stop(false);
+            return;
+        }
 
-        startBtn.classList.add('hidden');
-        stopBtn.classList.remove('hidden');
-        lockLegacyMic(true);
-        startLive();
-        levelWrap.classList.add('hidden');
-        say(fast
-            ? 'بدأ التسميع… اتلُ بصوت واضح.'
-            : 'المحرك الدقيق ما تحمّل على هذا الجهاز — شغّلنا التسميع السريع، اتلُ بصوت واضح.');
+        bootRecognition();
+    }, 4000);
 
-        // بلا تنزيل ولا تبديل محرك: لو ما وصلت كلمة نوضّح للمستخدم بدل ما ينتظر بلا نهاية
-        fastTimer = window.setTimeout(() => {
-            if (gotWords || state.fallback !== recognition) return;
+    function stopLive() {
+        levelWrap?.classList.add('hidden');
+        if (levelBar) levelBar.style.width = '0%';
+        liveWrap?.classList.add('hidden');
+        liveWrap?.classList.remove('flex');
+    }
 
-            say('ما وصلنا أي كلمة من المايك — تأكد أن الميكروفون مسموح، وقرّب الجهاز، ثم اقرأ بصوت أوضح.');
-        }, 12000);
-        state.fastTimer = fastTimer;
+    function lockAyahMics(locked) {
+        document.querySelectorAll('.recite-mic-btn').forEach((btn) => {
+            btn.disabled = locked;
+            btn.classList.toggle('opacity-40', locked);
+        });
+    }
 
-        // تذكير بالكلمة التالية إذا مرّ وقت بلا تقدّم
-        reminderTimer = window.setInterval(() => {
-            if (state.fallback !== recognition || live.done) return;
+    function environmentIssue() {
+        const ua = navigator.userAgent || '';
 
-            if (Date.now() - lastAcceptedAt < 9000) return;
+        // متصفحات التطبيقات (واتساب/فيسبوك/إنستغرام…) ما تسمح بالمايك
+        if (/FBAN|FBAV|FBIOS|Instagram|Line\/|WhatsApp|Twitter|Snapchat|MicroMessenger|;\s*wv\)/i.test(ua)) {
+            return 'افتح رُسوخ من متصفح الجوال نفسه (Safari أو Chrome) — المتصفح اللي جوات واتساب/فيسبوك ما يسمح بالمايك.';
+        }
 
-            const next = wordsOf(pointer.slide)[pointer.word]?.textContent?.trim();
+        if (!window.isSecureContext) {
+            return 'لازم تفتح الصفحة عبر https حتى يسمح المتصفح بالميكروفون.';
+        }
 
-            if (!next) return;
+        if (!SR) {
+            return 'هذا المتصفح ما يدعم التعرّف الصوتي — افتح رُسوخ في كروم أو سفاري محدّث.';
+        }
 
-            lastAcceptedAt = Date.now();
-            say(`تذكير: الكلمة التالية «${next}» — اقرأها ثم كمّل.`);
-        }, 4000);
-        state.reminderTimer = reminderTimer;
+        return null;
+    }
 
-        return true;
+    async function requestMicrophone() {
+        const request = navigator.mediaDevices.getUserMedia({ audio: true });
+        const timeout = new Promise((resolve, reject) => {
+            window.setTimeout(() => {
+                const error = new Error('لم يصل رد من المتصفح بخصوص إذن الميكروفون.');
+                error.name = 'MicrophoneError';
+                error.reason = 'timeout';
+                reject(error);
+            }, 20000);
+        });
+
+        try {
+            const stream = await Promise.race([request, timeout]);
+            stream.getTracks().forEach((track) => track.stop());
+        } catch (error) {
+            request.then((late) => late.getTracks().forEach((track) => track.stop())).catch(() => {});
+
+            throw error;
+        }
+    }
+
+    function showMicrophoneError(error) {
+        const reason = error?.reason || '';
+
+        if (error?.name === 'NotAllowedError' || reason === 'denied') {
+            say('الميكروفون محظور لهذا الموقع. اضغط أيقونة القفل بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.');
+
+            return;
+        }
+
+        if (reason === 'timeout') {
+            say('المتصفح لسا ينتظر إذن الميكروفون — اضغط «السماح» ثم جرّب من جديد.');
+
+            return;
+        }
+
+        say('ما قدرنا نفتح الميكروفون — تأكد أنه موصول ومش مستخدم بتطبيق ثاني، ثم أعد المحاولة.');
     }
 
     async function start() {
         if (state.running) return;
-
-        // كل ضغطة بدء لها رقم؛ لو المستخدم ضغط إيقاف أثناء التحميل نلغي البدء القديم
-        const token = ++state.runToken;
 
         const issue = environmentIssue();
         if (issue) {
@@ -750,368 +570,185 @@ if (root) {
             return;
         }
 
-        if (await microphoneDenied()) {
-            say('الميكروفون محظور لهذا الموقع. اضغط أيقونة الميكروفون بجانب العنوان، اختر «السماح»، ثم أعد المحاولة.');
-
-            return;
-        }
-
-        // على الجوال نبدأ بالتعرّف المدمج فوراً: المحرك الدقيق يتطلب تنزيلاً طويلاً
-        // (موديل + runtime + مرجع) فيجعل زر المايك يبدو معطلاً لدقائق.
-        if (preferFastEngine()) {
-            startBtn.disabled = true;
-
-            try {
-                if (navigator.mediaDevices?.getUserMedia) {
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    stream.getTracks().forEach((track) => track.stop());
-                }
-            } catch (error) {
-                startBtn.disabled = false;
-                await microphoneFailed(error);
-
-                return;
-            }
-
-            startBtn.disabled = false;
-
-            if (state.runToken !== token) return;
-
-            if (startFallback(true)) return;
-        }
-
-        await startPrecise(token);
-    }
-
-    async function startPrecise(token) {
         startBtn.disabled = true;
-        progressWrap.classList.remove('hidden');
-        barEl.style.width = '0%';
-        say('نجهّز محرك التسميع على الجهاز…');
-
-        // نحجز الميكروفون ضمن نفس الضغطة قبل تنزيل المحرك (iOS Safari يحتاج ذلك).
-        let prepared = null;
-        try {
-            if (!state.sdk) state.sdk = await import('@tilawa/core/web');
-            prepared = state.sdk.prepareMicrophone?.() || null;
-        } catch (error) {
-            progressWrap.classList.add('hidden');
-            await microphoneFailed(error);
-
-            return;
-        }
-
-        // نحتفظ بالستريم والسياق لنعرض مستوى الصوت أثناء الاستماع.
-        let preparedStream = null;
-
-        // ننتظر إذن الميكروفون فعلياً قبل تنزيل المحرك (وبحد أقصى 20 ثانية)
-        if (prepared) {
-            try {
-                preparedStream = await Promise.race([
-                    prepared.stream,
-                    new Promise((resolve, reject) => {
-                        window.setTimeout(() => {
-                            const error = new Error('لم يصل رد من المتصفح بخصوص إذن الميكروفون.');
-                            error.name = 'MicrophoneError';
-                            error.reason = 'timeout';
-                            reject(error);
-                        }, 20000);
-                    }),
-                ]);
-            } catch (error) {
-                prepared.release?.();
-                progressWrap.classList.add('hidden');
-                startBtn.disabled = false;
-                await microphoneFailed(error);
-
-                return;
-            }
-        }
-
-        let loadError = null;
-
-        // جرّب الطبقة المطلوبة، وإذا فشلت جرّب النسخة المصغّرة (25MB) — أحياناً حجم 68MB هو المشكلة.
-        const requestedTier = root.dataset.tier || 'auto';
-        const assetBase = root.dataset.assetBase || '/tilawa/v2/';
-        const tiers = requestedTier === 'lite' ? ['lite'] : [requestedTier, 'lite'];
-        const reference = await loadReference(assetBase);
-
-        for (const tier of tiers) {
-            for (let attempt = 1; attempt <= 2; attempt++) {
-                try {
-                    if (!state.sdk) state.sdk = await import('@tilawa/core/web');
-
-                    // مهلة 60 ثانية: نلغي التحميل فعلياً حتى ما يظل يستهلك نت وذاكرة فوق التسميع السريع
-                    const controller = new AbortController();
-                    const abortTimer = window.setTimeout(() => controller.abort(), 60000);
-
-                    try {
-                        state.tilawa = await state.sdk.createTilawa({
-                            tier,
-                            assetBase,
-                            reference: reference || undefined,
-                            signal: controller.signal,
-                            onProgress: (progress) => {
-                                const pct = Math.round((progress.fraction || 0) * 100);
-                                barEl.style.width = pct + '%';
-                                say(`نجهّز السماع… ${pct}%`);
-                            },
-                        });
-                    } finally {
-                        window.clearTimeout(abortTimer);
-                    }
-
-                    loadError = null;
-                    break;
-                } catch (error) {
-                    loadError = error;
-                    console.error(`[tilawa-pilot] load failed (tier ${tier}, attempt ${attempt})`, error);
-
-                    if (attempt === 1) {
-                        await new Promise((resolve) => window.setTimeout(resolve, 1200));
-                    }
-                }
-            }
-
-            if (!loadError) break;
-        }
-
-        if (loadError) {
-            prepared?.release?.();
-            progressWrap.classList.add('hidden');
-            startBtn.disabled = false;
-
-            // لو المستخدم أوقف أثناء التحميل، ما نبدأ التسميع السريع
-            if (state.runToken !== token) return;
-
-            // المحرك الدقيق ما حضر — نكمل بتعرّف المتصفح حتى ما يضيع تسميع الطفل
-            if (startFallback()) {
-                window.__tilawaPilotError = loadError;
-                showDiagnostics('stage: fallback\n' + (loadError?.stage || '-') + ': ' + (loadError?.message || '-'));
-
-                return;
-            }
-            window.__tilawaPilotError = loadError;
-
-            const detail = [
-                'stage: ' + (loadError?.stage || '-'),
-                'name: ' + (loadError?.name || '-'),
-                'message: ' + (loadError?.message || '-'),
-                'cause: ' + (loadError?.cause?.message || loadError?.cause || '-'),
-                'online: ' + navigator.onLine,
-                'tier: ' + requestedTier,
-            ].join('\n');
-
-            showDiagnostics(detail);
-            say('تعذّر تجهيز السماع — ينزّل مرة وحدة (~50 ميجا)، فجرّبه على واي فاي واضغط المايك ثاني. وتقدر تكشف الآية وتقيّمها يدوياً.');
-
-            return;
-        }
-
-        if (state.runToken !== token) {
-            // تم الإيقاف أثناء تحميل المحرك — ما نكمل ولا نفتح المايك
-            try {
-                await state.tilawa?.dispose?.();
-            } catch (error) {
-                // تجاهل
-            }
-            state.tilawa = null;
-            progressWrap.classList.add('hidden');
-            startBtn.disabled = false;
-
-            return;
-        }
-
-        progressWrap.classList.add('hidden');
-        say('بدأ الاستماع… اتلُ الآيات بصوت واضح.');
-
-        const session = state.tilawa.startMemorization(
-            {
-                surah: Number(root.dataset.surah),
-                fromAyah: Number(root.dataset.from),
-                toAyah: Number(root.dataset.to),
-            },
-            { confirm: { after: 'next-word' } },
-        );
-
-        state.session = session;
-        session.subscribe(handleEvent);
+        say('نجهّز المايك…');
 
         try {
-            state.mic = await state.tilawa.listen(session, {
-                ...(prepared ? { prepared } : {}),
-                onLevel: showLevel,
-            });
-            prepared = null;
+            await requestMicrophone();
         } catch (error) {
-            prepared?.release?.();
-            await microphoneFailed(error);
-
-            return;
-        }
-
-        if (state.runToken !== token) {
-            try {
-                await state.mic?.stop();
-            } catch (error) {
-                // تجاهل
-            }
-            state.mic = null;
-            progressWrap.classList.add('hidden');
             startBtn.disabled = false;
+            showMicrophoneError(error);
 
             return;
         }
 
-        state.running = true;
+        startBtn.disabled = false;
         startBtn.classList.add('hidden');
         stopBtn.classList.remove('hidden');
-        lockLegacyMic(true);
-        startLive();
+        lockAyahMics(true);
 
-        levelWrap.classList.remove('hidden');
+        state.running = true;
+        state.restartFailures = 0;
+        state.silentRestarts = 0;
+        state.attempts = 0;
+        state.lastHeardAt = Date.now();
+        state.lastLiveWriteAt = 0;
 
-        if (preparedStream) {
-            // على الجوال ينقطع المايك أحياناً (مكالمة/تطبيق ثاني) — نوضّح السبب بدل سكوت
-            preparedStream.getAudioTracks?.()[0]?.addEventListener('ended', () => {
-                if (!state.running) return;
+        liveWrap?.classList.remove('hidden');
+        liveWrap?.classList.add('flex');
+        liveLine('أنا أسمعك… اتلُ بصوت واضح.');
 
-                say('انقطع اتصال المايك — اضغط المايك من جديد.');
-                stop(false);
-            });
-        }
-    }
+        const index = Math.max(0, Math.min(slides.length - 1, state.slide || 0));
 
-    function closeLegacyLibraryPanel() {
-        if (!libraryMode) return;
+        // نبدأ من أول كلمة غير مقروءة في الآية الحالية
+        const list = wordsOf(index);
+        let resumeFrom = 0;
 
-        document.getElementById('tasmee-panel')?.classList.add('hidden');
-        document.body.classList.remove('overflow-hidden');
-        document.querySelectorAll('.ayah-item .quran-text').forEach((element) => {
-            element.classList.remove('blur-sm', 'select-none');
+        while (resumeFrom < list.length && list[resumeFrom].span.classList.contains('is-ok')) resumeFrom++;
+
+        state.pointer = resumeFrom >= list.length ? 0 : resumeFrom;
+
+        list.forEach((entry, i) => {
+            entry.span.classList.remove('is-bad');
+
+            if (i < state.pointer) {
+                entry.span.classList.remove('is-hidden');
+                entry.span.classList.add('is-ok');
+            } else {
+                entry.span.classList.remove('is-ok');
+                entry.span.classList.add('is-hidden');
+            }
         });
+
+        state.mistakes[index] = 0;
+        focusSlide(index);
+        say('بدأ التسميع — اقرأ بصوت واضح.');
+
+        bootRecognition();
     }
 
-    async function stop(announce = true) {
-        // يُلغي أي بدء لسا شغّال (تحميل محرك/انتظار مايك)
-        state.runToken += 1;
+    function stop(announce = true) {
         state.running = false;
-        stopLive();
+        state.restartFailures = 0;
+        window.clearTimeout(state.restartTimer);
+        window.clearTimeout(state.advanceTimer);
+        state.restartTimer = null;
 
-        window.clearTimeout(state.fastTimer);
-        window.clearInterval(state.reminderTimer);
-
-        if (state.fallback) {
-            const recognition = state.fallback;
-            state.fallback = null;
-
+        if (state.recognition) {
             try {
-                recognition.onend = null;
-                recognition.stop();
+                state.recognition.onend = null;
+                state.recognition.onerror = null;
+                state.recognition.stop();
+                state.recognition.abort();
             } catch (error) {
                 // تجاهل
             }
+
+            state.recognition = null;
         }
 
+        // عند الإيقاف يظهر النص كاملاً حتى لا يبقى مضبباً
+        wordsOf(state.slide).forEach((entry) => entry.span.classList.remove('is-hidden'));
 
-        if (state.currentSlide !== -1) rateSlide(state.currentSlide);
-
-        try {
-            await state.mic?.stop();
-        } catch (error) {
-            // تجاهل
-        }
-        state.mic = null;
-
-        try {
-            state.session?.dispose?.();
-        } catch (error) {
-            // تجاهل
-        }
-        state.session = null;
-
-        try {
-            state.tilawa?.dispose?.();
-        } catch (error) {
-            // تجاهل
-        }
-        state.tilawa = null;
-
-        lockLegacyMic(false);
+        stopLive();
+        lockAyahMics(false);
         startBtn.classList.remove('hidden');
         startBtn.disabled = false;
         stopBtn.classList.add('hidden');
 
-        if (announce) {
-            say('توقف التسميع — اضغط المايك للبدء من جديد، وتقدر تكشف الآية أو تقييمها يدوياً.');
-        }
+        if (announce) say('توقف التسميع — اضغط «ابدأ التسميع» للبدء من جديد.');
     }
 
-    // نحمّل حزمة المحرك أثناء وقت الفراغ (‏~287KB مضغوطة) حتى نقدر نحجز الميكروفون
-    // داخل نفس ضغطة الزر، بلا ما تتأخر الصفحة عند أول فتح.
-    const preloadSdk = () => {
-        import('@tilawa/core/web')
-            .then((sdk) => {
-                state.sdk = sdk;
-            })
-            .catch(() => {});
-    };
+    // ===== اختبار الميكروفون (صفحة الكبار) =====
 
-    // على الجوال ما نحمّل الحزمة الثقيلة مسبقاً: التسميع يبدأ بتعرّف المتصفح،
-    // وتنزيلها في الخلفية يستهلك من نت المستخدم بلا فائدة.
-    if (!preferFastEngine()) {
-        if ('requestIdleCallback' in window) {
-            window.requestIdleCallback(preloadSdk, { timeout: 4000 });
-        } else {
-            window.setTimeout(preloadSdk, 1500);
+    async function testMicrophone() {
+        if (state.running || !micTestBtn) return;
+
+        micTestBtn.disabled = true;
+        say('نختبر الميكروفون… اتكلم بصوت عادي 5 ثوان.');
+
+        let stream = null;
+        let context = null;
+
+        try {
+            await requestMicrophone();
+
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            context = new (window.AudioContext || window.webkitAudioContext)();
+            await context.resume?.();
+        } catch (error) {
+            micTestBtn.disabled = false;
+            showMicrophoneError(error);
+
+            return;
         }
+
+        const analyser = context.createAnalyser();
+        analyser.fftSize = 1024;
+
+        const source = context.createMediaStreamSource(stream);
+        source.connect(analyser);
+
+        const samples = new Float32Array(analyser.fftSize);
+        const startedAt = Date.now();
+        let peak = 0;
+        let raf = null;
+
+        levelWrap?.classList.remove('hidden');
+
+        const tick = () => {
+            analyser.getFloatTimeDomainData(samples);
+
+            let sum = 0;
+            for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+
+            const pct = Math.min(100, Math.round(Math.sqrt(sum / samples.length) * 500));
+            peak = Math.max(peak, pct);
+            if (levelBar) levelBar.style.width = pct + '%';
+
+            if (Date.now() - startedAt < 5000) raf = window.requestAnimationFrame(tick);
+        };
+
+        tick();
+
+        window.setTimeout(async () => {
+            window.cancelAnimationFrame(raf);
+
+            try {
+                source.disconnect();
+                analyser.disconnect();
+            } catch (error) {
+                // تم الفصل
+            }
+
+            stream.getTracks().forEach((track) => track.stop());
+            await context.close?.();
+
+            if (levelBar) levelBar.style.width = '0%';
+            levelWrap?.classList.add('hidden');
+            micTestBtn.disabled = false;
+
+            say(peak >= 10
+                ? 'الميكروفون شغال ✓ سمعنا صوتك (مستوى ' + peak + '%). اضغط «ابدأ التسميع».'
+                : 'الميكروفون مفتوح بس ما وصلنا صوت — تأكد من اختيار المايك الصحيح أو قرّب منه.');
+        }, 5100);
     }
 
-    // أي خطأ غير متوقع ما يخلي الزر معلّق للأبد
-    startBtn.addEventListener('click', () => {
+    micTestBtn?.addEventListener('click', testMicrophone);
+
+    startBtn?.addEventListener('click', () => {
         start().catch((error) => {
             console.error('[tilawa-pilot] start failed', error);
-            progressWrap.classList.add('hidden');
             startBtn.disabled = false;
-            say('صار خطأ غير متوقع — اضغط المايك مرة ثانية.');
+            say('صار خطأ غير متوقع — اضغط «ابدأ التسميع» مرة ثانية.');
         });
     });
-    stopBtn.addEventListener('click', () => stop());
+
+    stopBtn?.addEventListener('click', () => stop());
+
     window.tilawaPilotStop = () => stop(false);
 
-    if (libraryMode) {
-        window.tilawaLibraryStart = () => {
-            if (state.running || libraryStartPromise) return libraryStartPromise;
-
-            closeLegacyLibraryPanel();
-
-            libraryStartPromise = start().finally(() => {
-                libraryStartPromise = null;
-            });
-
-            return libraryStartPromise;
-        };
-        window.tilawaLibraryStop = () => stop();
-        window.tilawaLibraryIsRunning = () => state.running || Boolean(libraryStartPromise);
-
-        // المكتبة لها زران مختلفان (التسميع المباشر ولوحة السورة).
-        // نربطهما هنا مباشرة حتى لا يعتمد التشغيل على مستمع SpeechRecognition القديم.
-        document.querySelectorAll('#inline-mic, #tasmee-mic').forEach((button) => {
-            button.addEventListener('click', () => {
-                if (state.running) {
-                    stop();
-                    return;
-                }
-
-                window.tilawaLibraryStart().catch((error) => {
-                    console.error('[tilawa-pilot] library start failed', error);
-                    say('تعذر بدء التسميع — اسمحي بالمايك وانتظري تحميل المحرك ثم حاولي مرة أخرى.');
-                });
-            });
-        });
-    }
-
     window.addEventListener('pagehide', () => {
-        if (state.running) stop();
+        if (state.running) stop(false);
     });
 }

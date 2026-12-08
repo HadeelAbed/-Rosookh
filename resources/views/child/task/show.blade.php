@@ -165,13 +165,11 @@
                     <p class="text-xs text-rosookh-textMuted mt-2">قيّمت <span id="rated-count">0</span> من {{ $taskAyahs->count() }}</p>
                 </div>
 
-                {{-- محرّك التسميع Tilawa (نفس محرّك رحلة الكبار): يلتقط الكلمات على الجهاز بلا خدمات خارجية --}}
+                {{-- التسميع بالصوت: تعرّف المتصفح المدمج يلتقط الكلمات أولاً بأول بلا أي تنزيل --}}
                 <div id="tilawa-pilot"
                      data-surah="{{ $task->surah->number }}"
                      data-from="{{ $task->ayah_start }}"
-                     data-to="{{ $task->ayah_end }}"
-                     data-tier="{{ config('services.tilawa.tier') }}"
-                     data-asset-base="{{ config('services.tilawa.asset_base') }}">
+                     data-to="{{ $task->ayah_end }}">
 
                     <div class="bg-rosookh-secondary rounded-2xl p-4 mb-4 text-center">
                         <div class="flex flex-wrap items-center justify-center gap-4">
@@ -527,9 +525,9 @@
             btn.addEventListener('click', () => playSingleAyah(btn));
         });
 
-        // التسميع الصوتي يتم بمحرّك Tilawa (resources/js/tilawa-pilot.js):
-        // يلتقط الكلام آيةً كلمة بكلمة على الجهاز نفسه بلا خدمات تعرّف خارجية.
-        // زر الإنهاء ينادي stopMic() فيوقف سماع المحرك قبل الحفظ
+        // التسميع الصوتي يتم بـresources/js/tilawa-pilot.js (تعرّف المتصفح):
+        // يلتقط الكلام آيةً كلمة بكلمة بلا أي تنزيل أو محرك خارجي.
+        // زر الإنهاء ينادي stopMic() فيوقف الاستماع قبل الحفظ
         function stopMic() { window.tilawaPilotStop?.(); }
         const ratedCount = document.getElementById('rated-count');
 

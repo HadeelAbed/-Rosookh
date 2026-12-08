@@ -20,8 +20,5 @@
         "tailwindcss": "^4.3.5",
         "vite": "^5.3.1"
     },
-    "dependencies": {
-        "@tilawa/core": "^2.0.0",
-        "onnxruntime-web": "^1.30.0"
-    }
+    "dependencies": {}
 }
