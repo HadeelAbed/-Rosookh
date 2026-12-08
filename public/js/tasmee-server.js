@@ -6,10 +6,13 @@
 //
 // واجهته:
 //   TasmeeServer.supported()
-//   TasmeeServer.start({ url, csrf, chunkSeconds, holdLastWord, onText, onStatus, onFail, onStart })
+//   TasmeeServer.start({ url, csrf, chunkSeconds, firstChunkSeconds, holdLastWord, onText, onStatus, onFail, onStart })
 //   TasmeeServer.stop()
 //   TasmeeServer.isActive()
 //   TasmeeServer.broken() / rememberBroken() / forgetBroken()  ← يتذكّر الجهاز الذي تعطّلت فيه خدمة المتصفح
+//
+// السرعة: التسجيل لا ينتظر الشبكة — نبدأ المقطع التالي فوراً ويُرفع السابق في الخلفية
+// (بالترتيب)، ويُرسل الصوت ثنائياً كما هو بلا تحويل base64 الذي يُثقل الجوال.
 
 (function () {
     'use strict';
@@ -26,6 +29,7 @@
         pending: '',
         opts: null,
         run: 0,
+        uploads: Promise.resolve(),
     };
 
     function supported() {
@@ -135,7 +139,7 @@
                 window.clearInterval(state.meter);
                 state.meter = null;
 
-                if (!blob) {
+                if (!blob || !blob.size) {
                     resolve(null);
 
                     return;
@@ -162,7 +166,7 @@
 
                     if (value > peak) peak = value;
                 }
-            }, 100) : null;
+            }, 120) : null;
 
             try {
                 var type = pickMime();
@@ -202,28 +206,73 @@
         });
     }
 
-    function toBase64(blob) {
-        return new Promise(function (resolve) {
-            var reader = new FileReader();
-
-            reader.onloadend = function () {
-                var result = typeof reader.result === 'string' ? reader.result : '';
-                var comma = result.indexOf(',');
-
-                resolve(comma === -1 ? '' : result.slice(comma + 1));
-            };
-
-            reader.readAsDataURL(blob);
-        });
-    }
-
     function splitWords(text) {
         return (text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
     }
 
+    function applyText(text, runId) {
+        if (!state.active || state.run !== runId) return;
+
+        text = (text || '').trim();
+
+        if (!text) return;
+
+        var opts = state.opts || {};
+
+        if (opts.holdLastWord === false) {
+            emit('onText', text);
+
+            return;
+        }
+
+        var words = splitWords(text);
+
+        if (!words.length) return;
+
+        // آخر كلمة قد تكون نصف كلمة انقطع عند نهاية المقطع — تُرسل مع التالي
+        var last = words.pop();
+        var joined = state.pending ? state.pending + ' ' + words.join(' ') : words.join(' ');
+
+        state.pending = last;
+
+        if (joined.trim()) emit('onText', joined.trim());
+    }
+
+    // الصوت يُرسل ثنائياً كما هو (application/octet-stream) بلا base64: أسرع على الجوال
+    function upload(chunk, runId) {
+        var opts = state.opts || {};
+
+        return window.fetch(opts.url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'audio/webm',
+                'X-Audio-Type': chunk.blob.type || 'audio/webm',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': opts.csrf || '',
+            },
+            body: chunk.blob,
+        }).then(function (response) {
+            return response.json().catch(function () {
+                return {};
+            }).then(function (data) {
+                if (!response.ok) {
+                    emit('onFail', response.status, data);
+                    stop();
+
+                    return;
+                }
+
+                applyText(data && data.text ? data.text : '', runId);
+            });
+        }).catch(function () {
+            // شبكة متقطعة: نكمل بالمقطع التالي بدل إيقاف التسميع
+        });
+    }
+
     async function loop(runId) {
         var opts = state.opts || {};
-        var seconds = opts.chunkSeconds || 2.5;
+        var seconds = opts.chunkSeconds || 2;
+        var first = true;
 
         while (state.active && state.run === runId) {
             if (!state.stream || state.stream.getAudioTracks().every(function (track) {
@@ -232,63 +281,18 @@
                 break;
             }
 
-            var chunk = await recordChunk(seconds);
+            var chunk = await recordChunk(first && opts.firstChunkSeconds ? opts.firstChunkSeconds : seconds);
+
+            first = false;
 
             if (!state.active || state.run !== runId) return;
-            if (!chunk || chunk.blob.size < 1200) continue; // صمت
-            if (chunk.peak < 0.015) continue; // بلا صوت مسموع
+            if (!chunk || chunk.blob.size < 900) continue; // صمت
+            if (chunk.peak < 0.012) continue; // بلا صوت مسموع
 
-            var audio = await toBase64(chunk.blob);
-
-            if (!audio) continue;
-
-            var response = null;
-            var data = {};
-
-            try {
-                response = await window.fetch(opts.url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': opts.csrf || '',
-                    },
-                    body: JSON.stringify({ audio: audio, mime: chunk.blob.type || 'audio/webm' }),
-                });
-
-                data = await response.json().catch(function () {
-                    return {};
-                });
-            } catch (error) {
-                // شبكة متقطعة: نكمل بالمقطع التالي بدل إيقاف التسميع
-                continue;
-            }
-
-            if (!response.ok) {
-                emit('onFail', response.status, data);
-
-                return;
-            }
-
-            var text = (data && data.text ? data.text : '').trim();
-
-            if (!text) continue;
-
-            if (opts.holdLastWord === false) {
-                emit('onText', text);
-            } else {
-                var words = splitWords(text);
-
-                if (!words.length) continue;
-
-                // آخر كلمة قد تكون نصف كلمة انقطع عند نهاية المقطع — تُرسل مع التالي
-                var last = words.pop();
-                var joined = state.pending ? state.pending + ' ' + words.join(' ') : words.join(' ');
-
-                state.pending = last;
-
-                if (joined.trim()) emit('onText', joined.trim());
-            }
+            // لا ننتظر الرفع: نبدأ المقطع التالي فوراً ويُرسل هذا في الخلفية بالترتيب
+            state.uploads = state.uploads.then(function (thisChunk) {
+                return upload(thisChunk, runId);
+            }.bind(null, chunk));
         }
     }
 
@@ -299,6 +303,7 @@
         state.pending = '';
         state.active = true;
         state.run += 1;
+        state.uploads = Promise.resolve();
 
         var runId = state.run;
 
@@ -318,7 +323,7 @@
             if (AudioCtx) {
                 state.audio = new AudioCtx();
                 state.analyser = state.audio.createAnalyser();
-                state.analyser.fftSize = 1024;
+                state.analyser.fftSize = 512;
                 state.audio.createMediaStreamSource(state.stream).connect(state.analyser);
 
                 if (state.audio.state === 'suspended' && state.audio.resume) {

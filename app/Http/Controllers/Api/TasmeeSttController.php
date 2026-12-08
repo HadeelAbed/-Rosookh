@@ -19,11 +19,6 @@ class TasmeeSttController extends Controller
 {
     public function transcribe(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'audio' => ['required', 'string'],
-            'mime' => ['nullable', 'string', 'max:80'],
-        ]);
-
         $key = config('services.groq.key');
 
         if (blank($key)) {
@@ -33,14 +28,29 @@ class TasmeeSttController extends Controller
             ], 503);
         }
 
-        $base64 = $data['audio'];
+        $contentType = strtolower((string) $request->header('Content-Type', ''));
 
-        if (str_starts_with($base64, 'data:')) {
-            $comma = strpos($base64, ',');
-            $base64 = $comma === false ? '' : substr($base64, $comma + 1);
+        if (str_starts_with($contentType, 'audio/')) {
+            // المسار السريع: الصوت يصل ثنائياً كما سجّله المتصفح بلا base64
+            $binary = (string) $request->getContent();
+            $mime = (string) ($request->header('X-Audio-Type') ?: $contentType);
+        } else {
+            // مسار قديم (base64 داخل JSON) يبقى مدعوماً
+            $data = $request->validate([
+                'audio' => ['required', 'string'],
+                'mime' => ['nullable', 'string', 'max:80'],
+            ]);
+
+            $base64 = $data['audio'];
+
+            if (str_starts_with($base64, 'data:')) {
+                $comma = strpos($base64, ',');
+                $base64 = $comma === false ? '' : substr($base64, $comma + 1);
+            }
+
+            $binary = base64_decode($base64, true);
+            $mime = $data['mime'] ?: 'audio/webm';
         }
-
-        $binary = base64_decode($base64, true);
 
         if ($binary === false || strlen($binary) < 600) {
             return response()->json(['error' => 'المقطع الصوتي قصير جداً.', 'code' => 'too_small'], 422);
@@ -49,8 +59,6 @@ class TasmeeSttController extends Controller
         if (strlen($binary) > 6 * 1024 * 1024) {
             return response()->json(['error' => 'المقطع الصوتي كبير جداً.', 'code' => 'too_large'], 413);
         }
-
-        $mime = $data['mime'] ?: 'audio/webm';
 
         $extension = match (true) {
             str_contains($mime, 'mp4'), str_contains($mime, 'm4a') => 'm4a',

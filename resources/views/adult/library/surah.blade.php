@@ -1784,7 +1784,8 @@ document.addEventListener('DOMContentLoaded', () => {
         window.TasmeeServer.start({
             url: @json(route('api.tasmee.stt')),
             csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
-            chunkSeconds: 2.5,
+            chunkSeconds: 2,
+firstChunkSeconds: 1.2,
             onText: serverText,
             onFail: function (status, data) {
                 var code = data && data.code ? data.code : '';
@@ -1839,7 +1840,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (Date.now() - lastHeardAt > 6000) {
+        if (Date.now() - lastHeardAt > 5000) {
             // خدمة المتصفح ما رجعت كلمة: نتحوّل إلى خدمة رسوخ البديلة بدل الدوران بلا نتيجة
             if (startServerFallback()) return;
 
@@ -2611,7 +2612,8 @@ document.addEventListener('DOMContentLoaded', () => {
         window.TasmeeServer.start({
             url: @json(route('api.tasmee.stt')),
             csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
-            chunkSeconds: 2.5,
+            chunkSeconds: 2,
+firstChunkSeconds: 1.2,
             onText: serverText,
             onFail: function (status, data) {
                 var code = data && data.code ? data.code : '';
@@ -2666,7 +2668,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (Date.now() - lastHeardAt > 6000) {
+        if (Date.now() - lastHeardAt > 5000) {
             // خدمة المتصفح ما رجعت كلمة: نتحوّل إلى خدمة رسوخ البديلة بدل الدوران بلا نتيجة
             if (startServerFallback()) return;
 

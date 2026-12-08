@@ -545,7 +545,8 @@ if (root) {
         window.TasmeeServer.start({
             url: window.__tasmeeSttUrl,
             csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
-            chunkSeconds: 2.5,
+            chunkSeconds: 2,
+firstChunkSeconds: 1.2,
             onText: serverText,
             onFail: function (status, data) {
                 var code = data && data.code ? data.code : '';
@@ -577,7 +578,7 @@ if (root) {
     window.setInterval(() => {
         if (!state.running || !state.recognition) return;
 
-        if (Date.now() - state.lastHeardAt < 6000) return;
+        if (Date.now() - state.lastHeardAt < 5000) return;
 
         // خدمة المتصفح ما رجعت كلمة: نتحوّل إلى خدمة رسوخ البديلة بدل الدوران بلا نتيجة
         if (startServerFallback()) return;

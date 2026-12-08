@@ -912,7 +912,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.__micAnyWord = false;
         window.__micListeningSince = Date.now();
         // جهاز أثبت أن خدمة المتصفح فيه لا ترجع كلمات: نتحوّل أسرع في المحاولات التالية
-        window.__micSilentLimit = (window.TasmeeServer && window.TasmeeServer.broken()) ? 3000 : 5000;
+        window.__micSilentLimit = (window.TasmeeServer && window.TasmeeServer.broken()) ? 2000 : 3500;
         bootRecognition();
     }
 
@@ -1167,7 +1167,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const started = await window.TasmeeServer.start({
             url: sttUrl,
             csrf: csrf,
-            chunkSeconds: 2.5,
+            chunkSeconds: 2,
+firstChunkSeconds: 1.2,
             onText: serverTranscript,
             onStart: () => srvNotice(startingText),
             onFail: serverFailure,
