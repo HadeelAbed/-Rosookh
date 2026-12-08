@@ -6,22 +6,22 @@
 <title>اختبار التعرّف الصوتي</title>
 <style>
   body { font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; margin: 0; padding: 16px; background: #f6f7f5; color: #1f2a24; }
-  h1 { font-size: 1.1rem; margin: 0 0 6px; }
+  h1 { font-size: 1.1rem; margin: 0 0 8px; }
   p  { font-size: .8rem; line-height: 1.9; color: #55635a; margin: 0 0 12px; }
-  button { font: inherit; font-size: 1rem; padding: 12px 18px; border-radius: 12px; border: 0; background: #2f6b4f; color: #fff; }
+  button { font: inherit; font-size: .95rem; padding: 12px 14px; border-radius: 12px; border: 0; background: #2f6b4f; color: #fff; margin: 0 0 8px; width: 100%; }
   button.sec { background: #fff; color: #2f6b4f; border: 1px solid #cfd8d1; }
-  #bar { height: 10px; background: #dfe6e1; border-radius: 6px; overflow: hidden; margin: 12px 0; }
+  #bar { height: 10px; background: #dfe6e1; border-radius: 6px; overflow: hidden; margin: 10px 0; }
   #bar > div { height: 100%; width: 0; background: #7fb069; transition: width .08s linear; }
-  #log { direction: ltr; text-align: left; background: #fff; border: 1px solid #dfe6e1; border-radius: 10px; padding: 10px; font-size: .72rem; line-height: 1.7; white-space: pre-wrap; min-height: 220px; }
-  .ok { color: #2f6b4f; }
-  .bad { color: #b3261e; }
+  #log { direction: ltr; text-align: left; background: #fff; border: 1px solid #dfe6e1; border-radius: 10px; padding: 10px; font-size: .72rem; line-height: 1.7; white-space: pre-wrap; min-height: 200px; }
 </style>
 </head>
 <body>
-<h1>اختبار التعرّف الصوتي</h1>
-<p>اضغط الزر واقرأ بصوت واضح ٥ ثوان. الشريط يتحرك إذا وصل صوت للمايك، والسجل تحت يقول كل حدث يرجع من كروم.</p>
+<h1>اختبار التعرّف الصوتي — نسخة ٢</h1>
+<p>كل زر يفتح المايك <b>وحده</b> بدون تحليل صوت (لتفريق السبب)، ويسجّل كل حدث من كروم. اقرأ ٥–٦ ثوان بعد الضغط.</p>
 
-<button id="go">ابدأ الاختبار</button>
+<button id="ar">١) تجربة عربية (ar-SA) — بدون تحليل صوت</button>
+<button id="en">٢) تجربة إنجليزية (en-US) — بدون تحليل صوت</button>
+<button id="an" class="sec">٣) تجربة مع تحليل الصوت (المقارنة)</button>
 <button id="stop" class="sec">إيقاف</button>
 
 <div id="bar"><div></div></div>
@@ -30,91 +30,107 @@
 <script>
 const logEl = document.getElementById('log');
 const barEl = document.querySelector('#bar > div');
-let lines = [];
-let t0 = 0;
-let recognition = null;
-let stream = null;
-let audioCtx = null;
-let micLevel = 0;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let lines = [], t0 = 0, recognition = null, stream = null, ctx = null, analyserTimer = null, maxLevel = 0;
 
-function log(msg, cls) {
-    const t = ((performance.now() - t0) / 1000).toFixed(1);
-    lines.push('[' + t + 's] ' + msg);
+function log(msg) {
+    lines.push('[' + ((performance.now() - t0) / 1000).toFixed(1) + 's] ' + msg);
     logEl.textContent = lines.join('\n');
-    if (cls) logEl.className = cls;
 }
 
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-document.getElementById('go').addEventListener('click', async () => {
-    lines = [];
-    t0 = performance.now();
-    logEl.className = '';
-    log('SR: ' + (SR ? 'موجود' : 'غير موجود'));
-    log('secure context: ' + window.isSecureContext);
+function logUA() {
+    log('SR: ' + (SR ? 'موجود' : 'غير موجود') + ' | secure: ' + window.isSecureContext);
     log('UA: ' + navigator.userAgent);
+}
 
-    // ١) هل يصل صوت للمايك؟
+async function analyser() {
     try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        log('getUserMedia: نجح', 'ok');
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const src = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 1024;
-        src.connect(analyser);
-        const buf = new Uint8Array(analyser.frequencyBinCount);
-        setInterval(() => {
-            analyser.getByteTimeDomainData(buf);
+        log('getUserMedia نجح (تحليل فقط)');
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ctx.createMediaStreamSource(stream);
+        const an = ctx.createAnalyser();
+        an.fftSize = 1024;
+        src.connect(an);
+        const buf = new Uint8Array(an.frequencyBinCount);
+        analyserTimer = setInterval(() => {
+            an.getByteTimeDomainData(buf);
             let peak = 0;
             for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
-            micLevel = Math.round((peak / 128) * 100);
-            barEl.style.width = Math.min(100, micLevel * 2) + '%';
+            maxLevel = Math.max(maxLevel, Math.round((peak / 128) * 100));
+            barEl.style.width = Math.min(100, maxLevel * 2) + '%';
         }, 100);
-    } catch (error) {
-        log('getUserMedia: فشل — ' + (error && error.name), 'bad');
+    } catch (e) {
+        log('getUserMedia فشل: ' + (e && e.name));
     }
+}
 
-    // ٢) هل خدمة التعرّف ترجع أحداث؟
-    if (!SR) { log('لا يوجد محرك تعرّف في هذا المتصفح', 'bad'); return; }
+function run(lang, withAnalyser) {
+    lines = [];
+    t0 = performance.now();
+    maxLevel = 0;
+    barEl.style.width = '0%';
+    logUA();
+    log('اللغة: ' + lang + ' | تحليل صوت: ' + (withAnalyser ? 'نعم' : 'لا'));
+
+    if (withAnalyser) {
+        analyser().then(() => startRecognition(lang));
+    } else {
+        startRecognition(lang);
+    }
+}
+
+function startRecognition(lang) {
+    if (!SR) { log('لا يوجد محرك تعرّف'); return; }
 
     recognition = new SR();
-    recognition.lang = 'ar-SA';
+    recognition.lang = lang;
     recognition.continuous = false;
     recognition.interimResults = true;
 
-    recognition.onstart = () => log('onstart', 'ok');
-    recognition.onaudiostart = () => log('onaudiostart', 'ok');
-    recognition.onsoundstart = () => log('onsoundstart', 'ok');
-    recognition.onspeechstart = () => log('onspeechstart', 'ok');
+    recognition.onstart = () => log('onstart');
+    recognition.onaudiostart = () => { audioEvent = true; log('onaudiostart ← كروم فتح المايك للمحرك'); };
+    recognition.onsoundstart = () => { audioEvent = true; log('onsoundstart'); };
+    recognition.onspeechstart = () => { audioEvent = true; log('onspeechstart'); };
     recognition.onresult = (e) => {
-        const text = Array.from(e.results).map(r => r[0].transcript).join(' ');
-        log('onresult (' + (e.results[e.results.length - 1].isFinal ? 'نهائي' : 'مؤقت') + '): ' + text, 'ok');
+        audioEvent = true;
+        const last = e.results[e.results.length - 1];
+        log('onresult(' + (last.isFinal ? 'نهائي' : 'مؤقت') + '): ' + last[0].transcript);
     };
-    recognition.onerror = (e) => log('onerror: ' + e.error, 'bad');
-    recognition.onend = () => log('onend');
+    recognition.onerror = (e) => log('onerror: ' + e.error);
     recognition.onspeechend = () => log('onspeechend');
     recognition.onaudioend = () => log('onaudioend');
+    recognition.onend = () => {
+        log('onend | أقصى مستوى صوت بالتحليل: ' + maxLevel + '٪');
+        if (!withAnyAudioEvent()) log('ملاحظة: ما رجع ولا حدث صوتي — المحرك ما استلم المايك');
+    };
 
     try {
         recognition.start();
         log('start() نُفّذ');
-    } catch (error) {
-        log('start() رمى: ' + (error && (error.name + ' / ' + error.message)), 'bad');
+    } catch (e) {
+        log('start() رمى: ' + (e && (e.name + ' / ' + e.message)));
     }
 
-    // ٣) مؤقّت يكشف الصمت
     setTimeout(() => {
-        log('ملخص: أقصى مستوى صوت = ' + micLevel + '٪');
-    }, 6000);
-});
+        if (recognition) log('بعد ٨ ثوان: أقصى مستوى = ' + maxLevel + '٪ | الحالة مستمرة');
+    }, 8000);
+}
 
-document.getElementById('stop').addEventListener('click', () => {
-    recognition?.abort();
+let audioEvent = false;
+const withAnyAudioEvent = () => audioEvent;
+
+document.getElementById('ar').onclick = () => { audioEvent = false; run('ar-SA', false); };
+document.getElementById('en').onclick = () => { audioEvent = false; run('en-US', false); };
+document.getElementById('an').onclick = () => { audioEvent = false; run('ar-SA', true); };
+document.getElementById('stop').onclick = () => {
+    try { recognition?.abort(); } catch (e) {}
     stream?.getTracks().forEach(t => t.stop());
-    audioCtx?.close();
+    clearInterval(analyserTimer);
+    try { ctx?.close(); } catch (e) {}
     log('أُوقف الاختبار');
-});
+};
+
 </script>
 </body>
 </html>
