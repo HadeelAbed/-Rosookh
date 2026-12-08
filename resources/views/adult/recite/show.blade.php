@@ -902,6 +902,7 @@ document.addEventListener('DOMContentLoaded', () => {
         listening = true;
         restartFailures = 0;
         window.__micStarted = false;
+        window.__micSilentShown = false;
         bootRecognition();
     }
 
@@ -1035,6 +1036,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     line.textContent = 'خدمة التعرّف في المتصفح ما استجابت. جرّب Chrome، أو افتح صفحة الاختبار: rosookh.byethost5.com/_sr-test.html';
                 }
             }, 5000);
+
+            // بدأ المحرك بس ما وصلت ولا كلمة: المشكلة في خدمة التعرّف بالمتصفح
+            clearTimeout(window.__micSilentWatch);
+            window.__micSilentWatch = setTimeout(() => {
+                if (recognition !== engine || window.__micHeard || window.__micSilentShown) return;
+
+                window.__micSilentShown = true;
+
+                const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
+                if (line) {
+                    line.textContent = 'المحرك فتح المايك بس ما وصلت ولا كلمة — خدمة التعرّف في متصفحك ما تعمل. جرّب جوال أو متصفح ثاني، أو صفحة الاختبار: rosookh.byethost5.com/_sr4.html';
+                }
+            }, 8000);
         } catch (error) {
             // نُظهر سبب فشل البدء بدل إعادة محاولة صامتة
             const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
