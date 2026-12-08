@@ -38,6 +38,8 @@ if (root) {
         lastHeardAt: 0,
         lastLiveWriteAt: 0,
         advanceTimer: null,
+        token: 0,
+        lastMistakeAt: 0,
     };
 
     function say(text) {
@@ -168,8 +170,15 @@ if (root) {
         entry.span.classList.remove('is-hidden', 'is-ok');
         entry.span.classList.add('is-bad');
 
-        // بعد التنبيه ترجع الكلمة مخفية حتى يعيدها القارئ
+        // بعد التنبيه ترجع الكلمة مخفية حتى يعيدها القارئ —
+        // إلا إذا قرأها بشكل صحيح في هذه الأثناء فلا نخفيها عنه
         window.setTimeout(() => {
+            if (entry.span.classList.contains('is-ok')) {
+                entry.span.classList.remove('is-bad');
+
+                return;
+            }
+
             entry.span.classList.remove('is-bad');
             entry.span.classList.add('is-hidden');
         }, 1800);
@@ -212,6 +221,9 @@ if (root) {
 
             const next = index + 1;
 
+            state.mistakes[next] = 0;
+            state.lastMistakeAt = 0;
+
             wordsOf(next).forEach((entry) => {
                 entry.span.classList.remove('is-ok', 'is-bad');
                 entry.span.classList.add('is-hidden');
@@ -229,7 +241,7 @@ if (root) {
     //  - المؤقت لا يلوّن أحمر ولا يحرّك المؤشر إلا عند تطابق.
     //  - لو لم تطابق الكلمة التالية نبحث عنها في الكلمات القادمة (٣ كلمات)،
     //    لأن المتعرّف كثيراً ما يدمج كلمة أو يقفزها.
-    function consumeWords(heardWords, isFinal) {
+    function consumeWords(heardWords, isFinal, quiet = false) {
         const index = state.slide;
         const list = wordsOf(index);
         const lastWord = heardWords[heardWords.length - 1];
@@ -301,6 +313,9 @@ if (root) {
                 } else if (!isFinal) {
                     // نتيجة مؤقتة غير مستقرة — لا نحكم عليها
                     processed++;
+                } else if (quiet) {
+                    // إعادة فحص آخر كلمة بعد تصحيح المتعرّف: نقبل المطابقة فقط بلا تنبيه
+                    break;
                 } else {
                     // كلمة مفهومة لكنها ليست المطلوبة: نعلّمها حمراء ونوضّح الصحيحة
                     processed++;
@@ -394,9 +409,16 @@ if (root) {
                 const heardWords = normalizeArabic(transcript).split(' ').filter(Boolean);
                 const already = state.interimConsumed.get(i) || 0;
 
-                if (state.running && heardWords.length > already) {
-                    const processed = consumeWords(heardWords.slice(already), Boolean(result.isFinal));
-                    state.interimConsumed.set(i, already + processed);
+                // المتعرّف قد يصحّح النتيجة النهائية بكلمات أقل من المؤقتة؛
+                // نعيد فحص آخر كلمة وحدها بلا تنبيهات حتى لا نُسقطها
+                const start = result.isFinal && heardWords.length <= already
+                    ? Math.max(0, heardWords.length - 1)
+                    : already;
+                const quiet = start !== already;
+
+                if (state.running && heardWords.length > start) {
+                    const processed = consumeWords(heardWords.slice(start), Boolean(result.isFinal), quiet);
+                    state.interimConsumed.set(i, start + processed);
                 }
 
                 if (result.isFinal) {
@@ -521,9 +543,10 @@ if (root) {
         return null;
     }
 
+    // يرجّع ستريم المايك (مع مهلة) — المستدعي مسؤول عن إغلاق التراكات
     async function requestMicrophone() {
         const request = navigator.mediaDevices.getUserMedia({ audio: true });
-        const timeout = new Promise((resolve, reject) => {
+        const timeout = new Promise((_, reject) => {
             window.setTimeout(() => {
                 const error = new Error('لم يصل رد من المتصفح بخصوص إذن الميكروفون.');
                 error.name = 'MicrophoneError';
@@ -533,8 +556,7 @@ if (root) {
         });
 
         try {
-            const stream = await Promise.race([request, timeout]);
-            stream.getTracks().forEach((track) => track.stop());
+            return await Promise.race([request, timeout]);
         } catch (error) {
             request.then((late) => late.getTracks().forEach((track) => track.stop())).catch(() => {});
 
@@ -563,6 +585,9 @@ if (root) {
     async function start() {
         if (state.running) return;
 
+        // كل ضغطة بدء لها رقم: لو المستخدم أوقف أثناء انتظار إذن المايك لا نبدأ بعده
+        const token = ++state.token;
+
         const issue = environmentIssue();
         if (issue) {
             say(issue);
@@ -573,11 +598,22 @@ if (root) {
         startBtn.disabled = true;
         say('نجهّز المايك…');
 
+        let stream = null;
+
         try {
-            await requestMicrophone();
+            stream = await requestMicrophone();
+            stream.getTracks().forEach((track) => track.stop());
         } catch (error) {
             startBtn.disabled = false;
             showMicrophoneError(error);
+
+            return;
+        }
+
+        // أُلغي البدء أثناء انتظار الإذن: نرجّع الزر لحالته بلا تشغيل المايك
+        if (state.token !== token) {
+            startBtn.disabled = false;
+            say('تم إلغاء البدء — اضغط «ابدأ التسميع» عندما تكون جاهزاً.');
 
             return;
         }
@@ -628,6 +664,7 @@ if (root) {
     }
 
     function stop(announce = true) {
+        state.token += 1;
         state.running = false;
         state.restartFailures = 0;
         window.clearTimeout(state.restartTimer);
@@ -671,9 +708,7 @@ if (root) {
         let context = null;
 
         try {
-            await requestMicrophone();
-
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream = await requestMicrophone();
             context = new (window.AudioContext || window.webkitAudioContext)();
             await context.resume?.();
         } catch (error) {
