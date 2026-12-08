@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار التعرّف الصوتي</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; margin: 0; padding: 16px; background: #f6f7f5; color: #1f2a24; }
+  h1 { font-size: 1.1rem; margin: 0 0 6px; }
+  p  { font-size: .8rem; line-height: 1.9; color: #55635a; margin: 0 0 12px; }
+  button { font: inherit; font-size: 1rem; padding: 12px 18px; border-radius: 12px; border: 0; background: #2f6b4f; color: #fff; }
+  button.sec { background: #fff; color: #2f6b4f; border: 1px solid #cfd8d1; }
+  #bar { height: 10px; background: #dfe6e1; border-radius: 6px; overflow: hidden; margin: 12px 0; }
+  #bar > div { height: 100%; width: 0; background: #7fb069; transition: width .08s linear; }
+  #log { direction: ltr; text-align: left; background: #fff; border: 1px solid #dfe6e1; border-radius: 10px; padding: 10px; font-size: .72rem; line-height: 1.7; white-space: pre-wrap; min-height: 220px; }
+  .ok { color: #2f6b4f; }
+  .bad { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>اختبار التعرّف الصوتي</h1>
+<p>اضغط الزر واقرأ بصوت واضح ٥ ثوان. الشريط يتحرك إذا وصل صوت للمايك، والسجل تحت يقول كل حدث يرجع من كروم.</p>
+
+<button id="go">ابدأ الاختبار</button>
+<button id="stop" class="sec">إيقاف</button>
+
+<div id="bar"><div></div></div>
+<div id="log">جاهز…</div>
+
+<script>
+const logEl = document.getElementById('log');
+const barEl = document.querySelector('#bar > div');
+let lines = [];
+let t0 = 0;
+let recognition = null;
+let stream = null;
+let audioCtx = null;
+let micLevel = 0;
+
+function log(msg, cls) {
+    const t = ((performance.now() - t0) / 1000).toFixed(1);
+    lines.push('[' + t + 's] ' + msg);
+    logEl.textContent = lines.join('\n');
+    if (cls) logEl.className = cls;
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+document.getElementById('go').addEventListener('click', async () => {
+    lines = [];
+    t0 = performance.now();
+    logEl.className = '';
+    log('SR: ' + (SR ? 'موجود' : 'غير موجود'));
+    log('secure context: ' + window.isSecureContext);
+    log('UA: ' + navigator.userAgent);
+
+    // ١) هل يصل صوت للمايك؟
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        log('getUserMedia: نجح', 'ok');
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+        setInterval(() => {
+            analyser.getByteTimeDomainData(buf);
+            let peak = 0;
+            for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+            micLevel = Math.round((peak / 128) * 100);
+            barEl.style.width = Math.min(100, micLevel * 2) + '%';
+        }, 100);
+    } catch (error) {
+        log('getUserMedia: فشل — ' + (error && error.name), 'bad');
+    }
+
+    // ٢) هل خدمة التعرّف ترجع أحداث؟
+    if (!SR) { log('لا يوجد محرك تعرّف في هذا المتصفح', 'bad'); return; }
+
+    recognition = new SR();
+    recognition.lang = 'ar-SA';
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => log('onstart', 'ok');
+    recognition.onaudiostart = () => log('onaudiostart', 'ok');
+    recognition.onsoundstart = () => log('onsoundstart', 'ok');
+    recognition.onspeechstart = () => log('onspeechstart', 'ok');
+    recognition.onresult = (e) => {
+        const text = Array.from(e.results).map(r => r[0].transcript).join(' ');
+        log('onresult (' + (e.results[e.results.length - 1].isFinal ? 'نهائي' : 'مؤقت') + '): ' + text, 'ok');
+    };
+    recognition.onerror = (e) => log('onerror: ' + e.error, 'bad');
+    recognition.onend = () => log('onend');
+    recognition.onspeechend = () => log('onspeechend');
+    recognition.onaudioend = () => log('onaudioend');
+
+    try {
+        recognition.start();
+        log('start() نُفّذ');
+    } catch (error) {
+        log('start() رمى: ' + (error && (error.name + ' / ' + error.message)), 'bad');
+    }
+
+    // ٣) مؤقّت يكشف الصمت
+    setTimeout(() => {
+        log('ملخص: أقصى مستوى صوت = ' + micLevel + '٪');
+    }, 6000);
+});
+
+document.getElementById('stop').addEventListener('click', () => {
+    recognition?.abort();
+    stream?.getTracks().forEach(t => t.stop());
+    audioCtx?.close();
+    log('أُوقف الاختبار');
+});
+</script>
+</body>
+</html>

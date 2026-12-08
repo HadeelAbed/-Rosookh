@@ -901,6 +901,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         listening = true;
         restartFailures = 0;
+        window.__micStarted = false;
         bootRecognition();
     }
 
@@ -939,6 +940,8 @@ document.addEventListener('DOMContentLoaded', () => {
         engine.onstart = () => {
             if (recognition !== engine) return;
 
+            window.__micStarted = true;
+            clearTimeout(window.__micStartWatch);
             interimConsumed = new Map();
             lastHeardAt = Date.now();
             restartFailures = 0;
@@ -1021,6 +1024,17 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             engine.start();
             window.__micNoSpeech = 0;
+
+            // إذا ما رجع «onstart» خلال ٥ ثوانٍ فالخدمة ما استجابت — نقول ذلك بدل الصمت
+            clearTimeout(window.__micStartWatch);
+            window.__micStartWatch = setTimeout(() => {
+                if (recognition !== engine || window.__micStarted) return;
+
+                const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
+                if (line) {
+                    line.textContent = 'خدمة التعرّف في المتصفح ما استجابت. جرّب Chrome، أو افتح صفحة الاختبار: rosookh.byethost5.com/_sr-test.html';
+                }
+            }, 5000);
         } catch (error) {
             // نُظهر سبب فشل البدء بدل إعادة محاولة صامتة
             const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
