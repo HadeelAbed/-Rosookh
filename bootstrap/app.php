@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // تركيب لمرة واحدة على استضافة بلا SSH، خارج جلسات web
         then: function () {
             Route::group([], base_path('routes/install.php'));
+            // تفريغ صوتي بديل للتسميع حين تتعطل خدمة التعرّف داخل المتصفح
+            Route::group([], base_path('routes/tasmee.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware) {

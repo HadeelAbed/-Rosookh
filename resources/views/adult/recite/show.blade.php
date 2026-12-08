@@ -481,6 +481,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // نفس الحفظ يظهر في أي متصفح يفتح به المستخدم حسابه.
     const progressUrl = @json(route('api.tasmee.progress.show', $surah));
     const progressStoreUrl = @json(route('api.tasmee.progress.store', $surah));
+
+    // تفريغ صوتي بديل على السيرفر: يُستخدم تلقائياً إذا لم يرجع محرك المتصفح كلمة
+    const sttUrl = @json(route('api.tasmee.stt'));
     let syncTimer = null;
     let syncPending = null;
 
@@ -903,6 +906,7 @@ document.addEventListener('DOMContentLoaded', () => {
         restartFailures = 0;
         window.__micStarted = false;
         window.__micSilentShown = false;
+        window.__srvNoticeShown = false;
         bootRecognition();
     }
 
@@ -911,6 +915,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // لذلك كل جلسة (حتى التي يعيد كروم تشغيلها) تبدأ بمحرّك جديد وعدّاد صفري.
     function bootRecognition() {
         if (!listening || activeMicIndex === null) return;
+
+        // الخطة البديلة تعمل: لا نعيد تشغيل محرك المتصفح فوقها
+        if (srvActive) return;
 
         interimConsumed = new Map();
         lastHeardAt = Date.now();
@@ -1003,9 +1010,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (line) line.textContent = 'لم يُسمح بالوصول إلى الميكروفون — اسمح به من أيقونة القفل في المتصفح.';
                 stopMic(false);
             } else if (event.error === 'network') {
-                const line = heardEl(activeMicIndex);
-                if (line) line.textContent = 'خدمة التعرف على الصوت غير متاحة — تأكد من الإنترنت واستخدم Chrome.';
-                stopMic(false);
+                startServerMode();
             }
         };
 
@@ -1033,7 +1038,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
                 if (line) {
-                    line.textContent = 'خدمة التعرّف في المتصفح ما استجابت. جرّب Chrome، أو افتح صفحة الاختبار: rosookh.byethost5.com/_sr-test.html';
+                    startServerMode();
                 }
             }, 5000);
 
@@ -1046,7 +1051,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
                 if (line) {
-                    line.textContent = 'المحرك فتح المايك بس ما وصلت ولا كلمة — خدمة التعرّف في متصفحك ما تعمل. جرّب جوال أو متصفح ثاني، أو صفحة الاختبار: rosookh.byethost5.com/_sr4.html';
+                    startServerMode();
                 }
             }, 8000);
         } catch (error) {
@@ -1058,7 +1063,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 line.textContent = `تعذر بدء المايك (${code}) — أعد المحاولة، أو اسمح بالمايك من أيقونة القفل.`;
             }
 
-            scheduleRecognitionRestart();
+            if (!startServerMode()) {
+                scheduleRecognitionRestart();
+            }
         }
     }
 
@@ -1092,7 +1099,239 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }, 4000);
 
+    // ===== الخطة البديلة: تفريغ صوتي على السيرفر =====
+    // بعض الأجهزة تفتح خدمة التعرّف داخل كروم المايك ولا ترجع كلمة واحدة (لا onaudiostart
+    // ولا onresult). عندها نسجّل مقاطع قصيرة ونرسلها إلى رسوخ ليُفرَّغ، ونكمل بنفس منطق consumeWords.
+    let srvStream = null;
+    let srvActive = false;
+    let srvPending = '';
+    let srvTimer = null;
+
+    function serverSupported() {
+        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    }
+
+    function stopServerMode() {
+        srvActive = false;
+        srvPending = '';
+        clearTimeout(srvTimer);
+        srvTimer = null;
+
+        if (srvStream) {
+            srvStream.getTracks().forEach(track => {
+                try { track.stop(); } catch (error) {}
+            });
+            srvStream = null;
+        }
+    }
+
+    async function startServerMode() {
+        if (srvActive || !listening || activeMicIndex === null) return false;
+        if (!serverSupported()) return false;
+
+        srvActive = true;
+        srvPending = '';
+
+        // نوقف محرك المتصفح حتى لا يتنازع الاثنان على المايك
+        if (recognition) {
+            try {
+                recognition.onend = null;
+                recognition.abort();
+            } catch (error) {}
+            recognition = null;
+        }
+
+        clearTimeout(restartTimer);
+        restartTimer = null;
+        clearTimeout(window.__micStartWatch);
+        clearTimeout(window.__micSilentWatch);
+
+        const line = heardEl(activeMicIndex);
+
+        if (line) {
+            line.classList.remove('text-rosookh-leaf', 'text-rosookh-primary');
+            line.classList.add('text-rosookh-textMuted');
+            line.textContent = 'خدمة التعرّف في متصفحك ما رجعت كلمات — أسمعك الآن عبر خدمة رسوخ البديلة…';
+        }
+
+        try {
+            srvStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (error) {
+            srvActive = false;
+            srvStream = null;
+
+            if (line) {
+                line.textContent = 'لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح، أو جرّب متصفحاً آخر.';
+            }
+
+            return false;
+        }
+
+        serverLoop();
+
+        return true;
+    }
+
+    function serverMime() {
+        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+
+        for (const type of candidates) {
+            if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(type)) {
+                return type;
+            }
+        }
+
+        return '';
+    }
+
+    // مقطع مستقل كل مرة: بدء/إيقاف مسجّل جديد يعطي ملفاً كاملاً بترويسة صالحة
+    function recordChunk(seconds) {
+        return new Promise(resolve => {
+            const parts = [];
+            let recorder = null;
+            let settled = false;
+
+            const finish = (blob) => {
+                if (settled) return;
+                settled = true;
+                resolve(blob);
+            };
+
+            try {
+                const type = serverMime();
+                recorder = type
+                    ? new MediaRecorder(srvStream, { mimeType: type })
+                    : new MediaRecorder(srvStream);
+            } catch (error) {
+                finish(null);
+                return;
+            }
+
+            recorder.ondataavailable = (event) => {
+                if (event.data && event.data.size) parts.push(event.data);
+            };
+            recorder.onstop = () => finish(new Blob(parts, { type: recorder.mimeType || 'audio/webm' }));
+
+            try {
+                recorder.start();
+            } catch (error) {
+                finish(null);
+                return;
+            }
+
+            clearTimeout(srvTimer);
+            srvTimer = setTimeout(() => {
+                try { recorder.stop(); } catch (error) { finish(null); }
+            }, seconds * 1000);
+        });
+    }
+
+    function blobToBase64(blob) {
+        return new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const result = typeof reader.result === 'string' ? reader.result : '';
+                const comma = result.indexOf(',');
+                resolve(comma === -1 ? '' : result.slice(comma + 1));
+            };
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    async function serverLoop() {
+        while (srvActive && listening && activeMicIndex !== null) {
+            if (!srvStream || srvStream.getAudioTracks().every(track => track.readyState === 'ended')) {
+                break;
+            }
+
+            const blob = await recordChunk(3);
+
+            if (!srvActive || !listening || activeMicIndex === null) break;
+            if (!blob || blob.size < 1500) continue; // صمت أو ضجيج ضعيف
+
+            try {
+                const audio = await blobToBase64(blob);
+
+                if (!audio) continue;
+
+                const response = await fetch(sttUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrf,
+                    },
+                    body: JSON.stringify({ audio, mime: blob.type || 'audio/webm' }),
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    serverFailure(response.status, data);
+                    break;
+                }
+
+                const text = (data.text || '').trim();
+
+                if (text && srvActive && listening) {
+                    serverTranscript(text);
+                }
+            } catch (error) {
+                // شبكة متقطعة: نكمل بالمقطع التالي بدل إيقاف التسميع
+                continue;
+            }
+        }
+
+        // آخر كلمة معلّقة من المقطع الأخير
+        if (listening && activeMicIndex !== null && srvPending) {
+            consumeWords([srvPending], true);
+            srvPending = '';
+        }
+    }
+
+    function serverTranscript(text) {
+        const words = normalizeArabic((srvPending + ' ' + text).trim()).split(' ').filter(Boolean);
+
+        if (!words.length) return;
+
+        // نُبقي آخر كلمة معلّقة لأنها قد تكون نصف كلمة انقطع عند نهاية المقطع
+        srvPending = words.pop();
+
+        if (words.length) consumeWords(words, true);
+
+        const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
+
+        if (line && !window.__srvNoticeShown) {
+            window.__srvNoticeShown = true;
+            line.textContent = 'التسميع يعمل الآن عبر خدمة رسوخ — اتلُ الآية بصوت واضح وأكمل.';
+            line.classList.remove('text-rosookh-primary');
+            line.classList.add('text-rosookh-textMuted');
+        }
+    }
+
+    function serverFailure(status, data) {
+        const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
+        const code = data && data.code ? data.code : '';
+
+        if (status === 503 || code === 'not_configured') {
+            if (line) {
+                line.textContent = 'خدمة التعرّف في متصفحك ما تعمل، والخدمة البديلة غير مُفعّلة على السيرفر بعد. جرّب متصفحاً أو جوالاً آخر مؤقتاً.';
+            }
+        } else if (status === 429 || code === 'rate_limited') {
+            if (line) {
+                line.textContent = 'الخدمة البديلة مشغولة الآن — انتظر قليلاً ثم اضغط المايك مرة أخرى.';
+            }
+        } else {
+            if (line) {
+                line.textContent = 'تعذّر تفريغ الصوت من الخدمة البديلة — اضغط المايك للمحاولة من جديد.';
+            }
+        }
+
+        stopMic(false);
+    }
+
     function stopMic(resetLine = true) {
+        stopServerMode();
         listening = false;
         clearTimeout(restartTimer);
         restartTimer = null;
