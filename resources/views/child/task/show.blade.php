@@ -285,6 +285,9 @@
         </div>
     </div>
 
+    <script src="{{ asset('js/tasmee-server.js') }}"></script>
+    <script>window.__tasmeeSttUrl = @json(route('api.tasmee.stt'));</script>
+
     @vite('resources/js/tilawa-pilot.js')
 
     @push('scripts')

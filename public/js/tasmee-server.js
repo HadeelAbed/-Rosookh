@@ -1,0 +1,352 @@
+// تسجيل وإرسال الصوت إلى خدمة التسميع البديلة على السيرفر.
+//
+// يُستخدم حين لا ترجع خدمة التعرّف داخل المتصفح أي كلمة (بعض أجهزة أندرويد).
+// الملف عادي (بلا بناء) حتى تحمّله كل صفحات التسميع بنفس السطر:
+//   <script src="/js/tasmee-server.js"></script>
+//
+// واجهته:
+//   TasmeeServer.supported()
+//   TasmeeServer.start({ url, csrf, chunkSeconds, holdLastWord, onText, onStatus, onFail, onStart })
+//   TasmeeServer.stop()
+//   TasmeeServer.isActive()
+//   TasmeeServer.broken() / rememberBroken() / forgetBroken()  ← يتذكّر الجهاز الذي تعطّلت فيه خدمة المتصفح
+
+(function () {
+    'use strict';
+
+    var FLAG = 'rosookh.tasmee.browserSttBroken';
+
+    var state = {
+        active: false,
+        stream: null,
+        audio: null,
+        analyser: null,
+        meter: null,
+        timer: null,
+        pending: '',
+        opts: null,
+        run: 0,
+    };
+
+    function supported() {
+        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    }
+
+    function broken() {
+        try {
+            return window.localStorage.getItem(FLAG) === '1';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function rememberBroken() {
+        try {
+            window.localStorage.setItem(FLAG, '1');
+        } catch (error) {
+            // تجاهل
+        }
+    }
+
+    function forgetBroken() {
+        try {
+            window.localStorage.removeItem(FLAG);
+        } catch (error) {
+            // تجاهل
+        }
+    }
+
+    function emit(name, a, b) {
+        var opts = state.opts;
+
+        if (opts && typeof opts[name] === 'function') {
+            try {
+                opts[name](a, b);
+            } catch (error) {
+                // لا نُسقط التسجيل بسبب خطأ في الواجهة
+            }
+        }
+    }
+
+    function pickMime() {
+        var list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+
+        for (var i = 0; i < list.length; i++) {
+            if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(list[i])) {
+                return list[i];
+            }
+        }
+
+        return '';
+    }
+
+    function release() {
+        window.clearTimeout(state.timer);
+        state.timer = null;
+        window.clearInterval(state.meter);
+        state.meter = null;
+
+        if (state.audio) {
+            try {
+                state.audio.close();
+            } catch (error) {
+                // تجاهل
+            }
+            state.audio = null;
+        }
+
+        state.analyser = null;
+
+        if (state.stream) {
+            state.stream.getTracks().forEach(function (track) {
+                try {
+                    track.stop();
+                } catch (error) {
+                    // تجاهل
+                }
+            });
+            state.stream = null;
+        }
+    }
+
+    function stop() {
+        state.active = false;
+        state.run += 1;
+        state.pending = '';
+        release();
+    }
+
+    function isActive() {
+        return state.active;
+    }
+
+    // مقطع مستقل في كل مرة: بدء/إيقاف مسجّل جديد يعطي ملفاً كاملاً صالحاً
+    function recordChunk(seconds) {
+        return new Promise(function (resolve) {
+            var parts = [];
+            var recorder = null;
+            var settled = false;
+            var peak = 0;
+
+            function finish(blob) {
+                if (settled) return;
+
+                settled = true;
+                window.clearInterval(state.meter);
+                state.meter = null;
+
+                if (!blob) {
+                    resolve(null);
+
+                    return;
+                }
+
+                resolve({ blob: blob, peak: peak });
+            }
+
+            if (!state.stream) {
+                finish(null);
+
+                return;
+            }
+
+            // قياس مستوى الصوت: الصمت لا يُرسل لأن تفريغه قد يخترع كلمات
+            var buffer = state.analyser ? new Float32Array(state.analyser.fftSize) : null;
+
+            window.clearInterval(state.meter);
+            state.meter = state.analyser ? window.setInterval(function () {
+                state.analyser.getFloatTimeDomainData(buffer);
+
+                for (var i = 0; i < buffer.length; i++) {
+                    var value = Math.abs(buffer[i]);
+
+                    if (value > peak) peak = value;
+                }
+            }, 100) : null;
+
+            try {
+                var type = pickMime();
+                recorder = type
+                    ? new window.MediaRecorder(state.stream, { mimeType: type })
+                    : new window.MediaRecorder(state.stream);
+            } catch (error) {
+                finish(null);
+
+                return;
+            }
+
+            recorder.ondataavailable = function (event) {
+                if (event.data && event.data.size) parts.push(event.data);
+            };
+
+            recorder.onstop = function () {
+                finish(new Blob(parts, { type: recorder.mimeType || 'audio/webm' }));
+            };
+
+            try {
+                recorder.start();
+            } catch (error) {
+                finish(null);
+
+                return;
+            }
+
+            window.clearTimeout(state.timer);
+            state.timer = window.setTimeout(function () {
+                try {
+                    recorder.stop();
+                } catch (error) {
+                    finish(null);
+                }
+            }, seconds * 1000);
+        });
+    }
+
+    function toBase64(blob) {
+        return new Promise(function (resolve) {
+            var reader = new FileReader();
+
+            reader.onloadend = function () {
+                var result = typeof reader.result === 'string' ? reader.result : '';
+                var comma = result.indexOf(',');
+
+                resolve(comma === -1 ? '' : result.slice(comma + 1));
+            };
+
+            reader.readAsDataURL(blob);
+        });
+    }
+
+    function splitWords(text) {
+        return (text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    }
+
+    async function loop(runId) {
+        var opts = state.opts || {};
+        var seconds = opts.chunkSeconds || 2.5;
+
+        while (state.active && state.run === runId) {
+            if (!state.stream || state.stream.getAudioTracks().every(function (track) {
+                return track.readyState === 'ended';
+            })) {
+                break;
+            }
+
+            var chunk = await recordChunk(seconds);
+
+            if (!state.active || state.run !== runId) return;
+            if (!chunk || chunk.blob.size < 1200) continue; // صمت
+            if (chunk.peak < 0.015) continue; // بلا صوت مسموع
+
+            var audio = await toBase64(chunk.blob);
+
+            if (!audio) continue;
+
+            var response = null;
+            var data = {};
+
+            try {
+                response = await window.fetch(opts.url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': opts.csrf || '',
+                    },
+                    body: JSON.stringify({ audio: audio, mime: chunk.blob.type || 'audio/webm' }),
+                });
+
+                data = await response.json().catch(function () {
+                    return {};
+                });
+            } catch (error) {
+                // شبكة متقطعة: نكمل بالمقطع التالي بدل إيقاف التسميع
+                continue;
+            }
+
+            if (!response.ok) {
+                emit('onFail', response.status, data);
+
+                return;
+            }
+
+            var text = (data && data.text ? data.text : '').trim();
+
+            if (!text) continue;
+
+            if (opts.holdLastWord === false) {
+                emit('onText', text);
+            } else {
+                var words = splitWords(text);
+
+                if (!words.length) continue;
+
+                // آخر كلمة قد تكون نصف كلمة انقطع عند نهاية المقطع — تُرسل مع التالي
+                var last = words.pop();
+                var joined = state.pending ? state.pending + ' ' + words.join(' ') : words.join(' ');
+
+                state.pending = last;
+
+                if (joined.trim()) emit('onText', joined.trim());
+            }
+        }
+    }
+
+    async function start(opts) {
+        if (state.active || !opts || !opts.url || !supported()) return false;
+
+        state.opts = opts;
+        state.pending = '';
+        state.active = true;
+        state.run += 1;
+
+        var runId = state.run;
+
+        try {
+            state.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (error) {
+            state.active = false;
+            state.stream = null;
+            emit('onFail', 0, { code: 'mic_blocked' });
+
+            return false;
+        }
+
+        try {
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+            if (AudioCtx) {
+                state.audio = new AudioCtx();
+                state.analyser = state.audio.createAnalyser();
+                state.analyser.fftSize = 1024;
+                state.audio.createMediaStreamSource(state.stream).connect(state.analyser);
+
+                if (state.audio.state === 'suspended' && state.audio.resume) {
+                    state.audio.resume().catch(function () {
+                        return undefined;
+                    });
+                }
+            }
+        } catch (error) {
+            state.audio = null;
+            state.analyser = null;
+        }
+
+        rememberBroken();
+        emit('onStart');
+
+        loop(runId);
+
+        return true;
+    }
+
+    window.TasmeeServer = {
+        supported: supported,
+        start: start,
+        stop: stop,
+        isActive: isActive,
+        broken: broken,
+        rememberBroken: rememberBroken,
+        forgetBroken: forgetBroken,
+    };
+})();

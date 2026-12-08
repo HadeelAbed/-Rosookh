@@ -346,6 +346,7 @@
     </div>
 
 @push('scripts')
+<script src="{{ asset('js/tasmee-server.js') }}"></script>
 <script>
 // تقدّم التسميع محفوظ على الحساب: localStorage يسرّع العرض، والخادم يجعل نفس
 // الحفظ يظهر في أي متصفح يفتح به المستخدم حسابه.
@@ -1746,6 +1747,71 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ===== خدمة رسوخ البديلة (تفريغ على السيرفر) =====
+    // حين لا ترجع خدمة التعرّف في المتصفح أي كلمة، يسجّل /js/tasmee-server.js مقاطع
+    // قصيرة ويرسلها إلى السيرفر ليُفرَّغها، ونكمل بنفس consumeTranscript.
+    var srvActive = false;
+
+    function serverText(text) {
+        if (!listening) return;
+
+        consumeTranscript(text);
+
+        if (heardEl) heardEl.textContent = 'التسميع يعمل الآن عبر خدمة رسوخ — تابع التلاوة.';
+    }
+
+    function startServerFallback() {
+        if (srvActive || !listening) return false;
+        if (!window.TasmeeServer || !window.TasmeeServer.supported()) return false;
+
+        srvActive = true;
+
+        if (recognition) {
+            try {
+                recognition.onend = null;
+                recognition.abort();
+            } catch (error) {}
+            recognition = null;
+        }
+
+        clearTimeout(restartTimer);
+        restartTimer = null;
+
+        if (heardEl) {
+            heardEl.textContent = 'خدمة التعرّف في متصفحك ما رجعت كلمات — أسمعك الآن عبر خدمة رسوخ البديلة…';
+        }
+
+        window.TasmeeServer.start({
+            url: @json(route('api.tasmee.stt')),
+            csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
+            chunkSeconds: 2.5,
+            onText: serverText,
+            onFail: function (status, data) {
+                var code = data && data.code ? data.code : '';
+
+                srvActive = false;
+
+                if (code === 'mic_blocked') {
+                    showAlert('لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح.');
+                } else if (status === 503 || code === 'not_configured') {
+                    showAlert('خدمة التعرّف في متصفحك ما تعمل، والخدمة البديلة غير مُفعّلة على السيرفر بعد.');
+                } else {
+                    showAlert('تعذّر تفريغ الصوت من الخدمة البديلة — أعد المحاولة.');
+                }
+
+                stopListening();
+            },
+        }).then(function (started) {
+            if (started) return;
+
+            srvActive = false;
+            showAlert('لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح.');
+            stopListening();
+        });
+
+        return true;
+    }
+
     function scheduleRecognitionRestart() {
         if (!listening || finished) return;
 
@@ -1773,7 +1839,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (Date.now() - lastHeardAt > 12000) {
+        if (Date.now() - lastHeardAt > 6000) {
+            // خدمة المتصفح ما رجعت كلمة: نتحوّل إلى خدمة رسوخ البديلة بدل الدوران بلا نتيجة
+            if (startServerFallback()) return;
+
             silentRestarts += 1;
 
             // ما يظل يعيد المحاولة بصمت للأبد: بعد محاولتين نوضّح السبب
@@ -1790,6 +1859,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function stopListening() {
         listening = false;
+        srvActive = false;
+
+        if (window.TasmeeServer) window.TasmeeServer.stop();
+
         clearTimeout(restartTimer);
         restartTimer = null;
 
@@ -2501,6 +2574,71 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ===== خدمة رسوخ البديلة (تفريغ على السيرفر) =====
+    // حين لا ترجع خدمة التعرّف في المتصفح أي كلمة، يسجّل /js/tasmee-server.js مقاطع
+    // قصيرة ويرسلها إلى السيرفر ليُفرَّغها، ونكمل بنفس consumeTranscript.
+    var srvActive = false;
+
+    function serverText(text) {
+        if (!listening) return;
+
+        consumeTranscript(text);
+
+        if (heardEl) heardEl.textContent = 'التسميع يعمل الآن عبر خدمة رسوخ — تابع التلاوة.';
+    }
+
+    function startServerFallback() {
+        if (srvActive || !listening) return false;
+        if (!window.TasmeeServer || !window.TasmeeServer.supported()) return false;
+
+        srvActive = true;
+
+        if (recognition) {
+            try {
+                recognition.onend = null;
+                recognition.abort();
+            } catch (error) {}
+            recognition = null;
+        }
+
+        clearTimeout(restartTimer);
+        restartTimer = null;
+
+        if (heardEl) {
+            heardEl.textContent = 'خدمة التعرّف في متصفحك ما رجعت كلمات — أسمعك الآن عبر خدمة رسوخ البديلة…';
+        }
+
+        window.TasmeeServer.start({
+            url: @json(route('api.tasmee.stt')),
+            csrf: (document.querySelector('meta[name="csrf-token"]') || {}).content || '',
+            chunkSeconds: 2.5,
+            onText: serverText,
+            onFail: function (status, data) {
+                var code = data && data.code ? data.code : '';
+
+                srvActive = false;
+
+                if (code === 'mic_blocked') {
+                    showAlert('لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح.');
+                } else if (status === 503 || code === 'not_configured') {
+                    showAlert('خدمة التعرّف في متصفحك ما تعمل، والخدمة البديلة غير مُفعّلة على السيرفر بعد.');
+                } else {
+                    showAlert('تعذّر تفريغ الصوت من الخدمة البديلة — أعد المحاولة.');
+                }
+
+                stopListening();
+            },
+        }).then(function (started) {
+            if (started) return;
+
+            srvActive = false;
+            showAlert('لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح.');
+            stopListening();
+        });
+
+        return true;
+    }
+
     function scheduleRecognitionRestart() {
         if (!listening) return;
 
@@ -2528,7 +2666,10 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        if (Date.now() - lastHeardAt > 12000) {
+        if (Date.now() - lastHeardAt > 6000) {
+            // خدمة المتصفح ما رجعت كلمة: نتحوّل إلى خدمة رسوخ البديلة بدل الدوران بلا نتيجة
+            if (startServerFallback()) return;
+
             silentRestarts += 1;
 
             // ما يظل يعيد المحاولة بصمت للأبد: بعد محاولتين نوضّح السبب
@@ -2545,6 +2686,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function stopListening() {
         listening = false;
+        srvActive = false;
+
+        if (window.TasmeeServer) window.TasmeeServer.stop();
+
         clearTimeout(hintTimer);
         clearTimeout(restartTimer);
         restartTimer = null;

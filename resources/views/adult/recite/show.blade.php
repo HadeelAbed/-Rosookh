@@ -191,6 +191,7 @@
     </div>
 
 @push('scripts')
+<script src="{{ asset('js/tasmee-server.js') }}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const slides = document.querySelectorAll('.recite-ayah');
@@ -907,8 +908,11 @@ document.addEventListener('DOMContentLoaded', () => {
         window.__micStarted = false;
         window.__micSilentShown = false;
         window.__srvNoticeShown = false;
+        window.__srvOn = false;
         window.__micAnyWord = false;
         window.__micListeningSince = Date.now();
+        // جهاز أثبت أن خدمة المتصفح فيه لا ترجع كلمات: نتحوّل أسرع في المحاولات التالية
+        window.__micSilentLimit = (window.TasmeeServer && window.TasmeeServer.broken()) ? 3000 : 5000;
         bootRecognition();
     }
 
@@ -919,7 +923,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!listening || activeMicIndex === null) return;
 
         // الخطة البديلة تعمل: لا نعيد تشغيل محرك المتصفح فوقها
-        if (srvActive) return;
+        if (window.__srvOn) return;
 
         interimConsumed = new Map();
         lastHeardAt = Date.now();
@@ -964,6 +968,9 @@ document.addEventListener('DOMContentLoaded', () => {
             lastHeardAt = Date.now();
             window.__micHeard = true;
             window.__micAnyWord = true;
+
+            // محرك المتصفح يعمل على هذا الجهاز: لا حاجة للتحويل بعد اليوم
+            if (window.TasmeeServer) window.TasmeeServer.forgetBroken();
 
             let interim = '';
 
@@ -1056,7 +1063,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (line) {
                     startServerMode();
                 }
-            }, 8000);
+            }, 5000);
         } catch (error) {
             // نُظهر سبب فشل البدء بدل إعادة محاولة صامتة
             const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
@@ -1099,7 +1106,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // مرّت ثوانٍ بلا كلمة واحدة منذ بدء الاستماع (حتى لو أعاد كروم تشغيل الجلسة):
         // نتحوّل إلى الخدمة البديلة بدل الدوران بلا نتيجة
-        if (!window.__micAnyWord && Date.now() - (window.__micListeningSince || 0) > 9000) {
+        if (!window.__micAnyWord && Date.now() - (window.__micListeningSince || 0) > (window.__micSilentLimit || 5000)) {
             startServerMode();
             return;
         }
@@ -1113,49 +1120,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== الخطة البديلة: تفريغ صوتي على السيرفر =====
     // بعض الأجهزة تفتح خدمة التعرّف داخل كروم المايك ولا ترجع كلمة واحدة (لا onaudiostart
-    // ولا onresult). عندها نسجّل مقاطع قصيرة ونرسلها إلى رسوخ ليُفرَّغ، ونكمل بنفس منطق consumeWords.
-    let srvStream = null;
-    let srvActive = false;
-    let srvPending = '';
-    let srvTimer = null;
-    let srvAudio = null;
-    let srvAnalyser = null;
-    let srvMeter = null;
-    let srvPeak = 0;
+    // ولا onresult). عندها نسجّل مقاطع قصيرة ونرسلها إلى رسوخ ليُفرَّغ، ونكمل بنفس منطق
+    // consumeWords. التنفيذ نفسه في /js/tasmee-server.js لتستخدمه بقية صفحات التسميع.
+    let srvStarting = false;
 
-    function serverSupported() {
-        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    function srvNotice(text) {
+        const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
+
+        if (!line) return;
+
+        line.classList.remove('text-rosookh-leaf', 'text-rosookh-primary');
+        line.classList.add('text-rosookh-textMuted');
+        line.textContent = text;
     }
 
     function stopServerMode() {
-        srvActive = false;
-        srvPending = '';
-        clearTimeout(srvTimer);
-        srvTimer = null;
-        clearInterval(srvMeter);
-        srvMeter = null;
-        srvPeak = 0;
+        window.__srvOn = false;
 
-        if (srvAudio) {
-            try { srvAudio.close(); } catch (error) {}
-            srvAudio = null;
-            srvAnalyser = null;
-        }
-
-        if (srvStream) {
-            srvStream.getTracks().forEach(track => {
-                try { track.stop(); } catch (error) {}
-            });
-            srvStream = null;
-        }
+        if (window.TasmeeServer) window.TasmeeServer.stop();
     }
 
     async function startServerMode() {
-        if (srvActive || !listening || activeMicIndex === null) return false;
-        if (!serverSupported()) return false;
+        if (window.__srvOn || srvStarting || !listening || activeMicIndex === null) return false;
+        if (!window.TasmeeServer || !window.TasmeeServer.supported()) return false;
 
-        srvActive = true;
-        srvPending = '';
+        srvStarting = true;
 
         // نوقف محرك المتصفح حتى لا يتنازع الاثنان على المايك
         if (recognition) {
@@ -1171,228 +1160,61 @@ document.addEventListener('DOMContentLoaded', () => {
         clearTimeout(window.__micStartWatch);
         clearTimeout(window.__micSilentWatch);
 
-        const line = heardEl(activeMicIndex);
+        const startingText = 'خدمة التعرّف في متصفحك ما رجعت كلمات — أسمعك الآن عبر خدمة رسوخ البديلة…';
 
-        if (line) {
-            line.classList.remove('text-rosookh-leaf', 'text-rosookh-primary');
-            line.classList.add('text-rosookh-textMuted');
-            line.textContent = 'خدمة التعرّف في متصفحك ما رجعت كلمات — أسمعك الآن عبر خدمة رسوخ البديلة…';
-        }
+        srvNotice(startingText);
 
-        try {
-            srvStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const started = await window.TasmeeServer.start({
+            url: sttUrl,
+            csrf: csrf,
+            chunkSeconds: 2.5,
+            onText: serverTranscript,
+            onStart: () => srvNotice(startingText),
+            onFail: serverFailure,
+        });
 
-            // قياس مستوى الصوت: المقاطع الصامتة لا تُرسل (تفريغ الصمت يخترع كلمات)
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        srvStarting = false;
 
-                if (AudioCtx) {
-                    srvAudio = new AudioCtx();
-                    srvAnalyser = srvAudio.createAnalyser();
-                    srvAnalyser.fftSize = 1024;
-                    srvAudio.createMediaStreamSource(srvStream).connect(srvAnalyser);
-
-                    if (srvAudio.state === 'suspended' && srvAudio.resume) {
-                        srvAudio.resume().catch(() => {});
-                    }
-                }
-            } catch (error) {
-                srvAudio = null;
-                srvAnalyser = null;
-            }
-        } catch (error) {
-            srvActive = false;
-            srvStream = null;
-
-            if (line) {
-                line.textContent = 'لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح، أو جرّب متصفحاً آخر.';
-            }
+        if (!started) {
+            window.__srvOn = false;
 
             return false;
         }
 
-        serverLoop();
+        window.__srvOn = true;
 
         return true;
     }
 
-    function serverMime() {
-        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
-
-        for (const type of candidates) {
-            if (window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(type)) {
-                return type;
-            }
-        }
-
-        return '';
-    }
-
-    // مقطع مستقل كل مرة: بدء/إيقاف مسجّل جديد يعطي ملفاً كاملاً بترويسة صالحة
-    function recordChunk(seconds) {
-        return new Promise(resolve => {
-            const parts = [];
-            let recorder = null;
-            let settled = false;
-            srvPeak = 0;
-
-            const buffer = srvAnalyser ? new Float32Array(srvAnalyser.fftSize) : null;
-
-            clearInterval(srvMeter);
-            srvMeter = srvAnalyser ? setInterval(() => {
-                srvAnalyser.getFloatTimeDomainData(buffer);
-
-                let peak = 0;
-
-                for (let i = 0; i < buffer.length; i++) {
-                    const value = Math.abs(buffer[i]);
-                    if (value > peak) peak = value;
-                }
-
-                if (peak > srvPeak) srvPeak = peak;
-            }, 100) : null;
-
-            const finish = (blob) => {
-                if (settled) return;
-                settled = true;
-                clearInterval(srvMeter);
-                srvMeter = null;
-                resolve(blob ? { blob, peak: srvPeak } : null);
-            };
-
-            try {
-                const type = serverMime();
-                recorder = type
-                    ? new MediaRecorder(srvStream, { mimeType: type })
-                    : new MediaRecorder(srvStream);
-            } catch (error) {
-                finish(null);
-                return;
-            }
-
-            recorder.ondataavailable = (event) => {
-                if (event.data && event.data.size) parts.push(event.data);
-            };
-            recorder.onstop = () => finish(new Blob(parts, { type: recorder.mimeType || 'audio/webm' }));
-
-            try {
-                recorder.start();
-            } catch (error) {
-                finish(null);
-                return;
-            }
-
-            clearTimeout(srvTimer);
-            srvTimer = setTimeout(() => {
-                try { recorder.stop(); } catch (error) { finish(null); }
-            }, seconds * 1000);
-        });
-    }
-
-    function blobToBase64(blob) {
-        return new Promise(resolve => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-                const result = typeof reader.result === 'string' ? reader.result : '';
-                const comma = result.indexOf(',');
-                resolve(comma === -1 ? '' : result.slice(comma + 1));
-            };
-            reader.readAsDataURL(blob);
-        });
-    }
-
-    async function serverLoop() {
-        while (srvActive && listening && activeMicIndex !== null) {
-            if (!srvStream || srvStream.getAudioTracks().every(track => track.readyState === 'ended')) {
-                break;
-            }
-
-            const chunk = await recordChunk(3);
-
-            if (!srvActive || !listening || activeMicIndex === null) break;
-            if (!chunk || !chunk.blob || chunk.blob.size < 1500) continue; // صمت
-            if (chunk.peak < 0.015) continue; // بلا صوت مسموع: لا نرسله
-
-            const blob = chunk.blob;
-
-            try {
-                const audio = await blobToBase64(blob);
-
-                if (!audio) continue;
-
-                const response = await fetch(sttUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrf,
-                    },
-                    body: JSON.stringify({ audio, mime: blob.type || 'audio/webm' }),
-                });
-
-                const data = await response.json().catch(() => ({}));
-
-                if (!response.ok) {
-                    serverFailure(response.status, data);
-                    break;
-                }
-
-                const text = (data.text || '').trim();
-
-                if (text && srvActive && listening) {
-                    serverTranscript(text);
-                }
-            } catch (error) {
-                // شبكة متقطعة: نكمل بالمقطع التالي بدل إيقاف التسميع
-                continue;
-            }
-        }
-
-        // آخر كلمة معلّقة من المقطع الأخير
-        if (listening && activeMicIndex !== null && srvPending) {
-            consumeWords([srvPending], true);
-            srvPending = '';
-        }
-    }
-
     function serverTranscript(text) {
-        const words = normalizeArabic((srvPending + ' ' + text).trim()).split(' ').filter(Boolean);
+        if (!listening) return;
+
+        const words = normalizeArabic(text).split(' ').filter(Boolean);
 
         if (!words.length) return;
 
-        // نُبقي آخر كلمة معلّقة لأنها قد تكون نصف كلمة انقطع عند نهاية المقطع
-        srvPending = words.pop();
+        consumeWords(words, true);
 
-        if (words.length) consumeWords(words, true);
-
-        const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
-
-        if (line && !window.__srvNoticeShown) {
+        if (!window.__srvNoticeShown) {
             window.__srvNoticeShown = true;
-            line.textContent = 'التسميع يعمل الآن عبر خدمة رسوخ — اتلُ الآية بصوت واضح وأكمل.';
-            line.classList.remove('text-rosookh-primary');
-            line.classList.add('text-rosookh-textMuted');
+            srvNotice('التسميع يعمل الآن عبر خدمة رسوخ — اتلُ الآية بصوت واضح وأكمل.');
         }
     }
 
     function serverFailure(status, data) {
-        const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
         const code = data && data.code ? data.code : '';
 
-        if (status === 503 || code === 'not_configured') {
-            if (line) {
-                line.textContent = 'خدمة التعرّف في متصفحك ما تعمل، والخدمة البديلة غير مُفعّلة على السيرفر بعد. جرّب متصفحاً أو جوالاً آخر مؤقتاً.';
-            }
+        if (code === 'mic_blocked') {
+            srvNotice('لم نتمكن من فتح المايك — اسمح به من أيقونة القفل في المتصفح، أو جرّب متصفحاً آخر.');
+        } else if (status === 503 || code === 'not_configured') {
+            srvNotice('خدمة التعرّف في متصفحك ما تعمل، والخدمة البديلة غير مُفعّلة على السيرفر بعد. جرّب متصفحاً أو جوالاً آخر مؤقتاً.');
         } else if (status === 429 || code === 'rate_limited') {
-            if (line) {
-                line.textContent = 'الخدمة البديلة مشغولة الآن — انتظر قليلاً ثم اضغط المايك مرة أخرى.';
-            }
+            srvNotice('الخدمة البديلة مشغولة الآن — انتظر قليلاً ثم اضغط المايك مرة أخرى.');
         } else {
-            if (line) {
-                line.textContent = 'تعذّر تفريغ الصوت من الخدمة البديلة — اضغط المايك للمحاولة من جديد.';
-            }
+            srvNotice('تعذّر تفريغ الصوت من الخدمة البديلة — اضغط المايك للمحاولة من جديد.');
         }
 
+        window.__srvOn = false;
         stopMic(false);
     }
 
