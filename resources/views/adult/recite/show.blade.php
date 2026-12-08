@@ -44,57 +44,6 @@
                 </div>
             </div>
 
-            <!-- التسميع بالصوت (تعرّف المتصفح المدمج) -->
-            <div id="tilawa-pilot"
-                 class="mt-5 rounded-2xl border border-rosookh-primary/25 bg-rosookh-bgDeep/50 p-4"
-                 data-surah="{{ $surah->number }}"
-                 data-from="{{ $ayahs->first()?->number_in_surah ?? 1 }}"
-                 data-to="{{ $ayahs->last()?->number_in_surah ?? 1 }}">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-sm font-bold text-rosookh-primary">
-                            التسميع بالصوت
-                        </p>
-                        <p class="mt-1 text-xs leading-6 text-rosookh-textMuted">
-                            يتابعك كلمة بكلمة ويعلّم الكلمة الناقصة أو المختلفة، ويبدأ فوراً بدون أي تنزيل.
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 flex-wrap items-center gap-2">
-                        <button type="button" data-tilawa-start class="btn-secondary text-sm">ابدأ التسميع</button>
-                        <button type="button" data-tilawa-mic-test class="btn-outline text-sm">اختبار الميكروفون (5 ثوان)</button>
-                        <button type="button" data-tilawa-stop class="btn-outline hidden text-sm">إيقاف</button>
-                    </div>
-                </div>
-
-                <div data-tilawa-progress class="mt-3 hidden">
-                    <div class="h-2 overflow-hidden rounded-full bg-rosookh-border">
-                        <div data-tilawa-bar class="h-full w-0 rounded-full bg-rosookh-primary transition-all duration-300"></div>
-                    </div>
-                </div>
-
-                <div data-tilawa-live class="mt-3 hidden flex-wrap items-center gap-2">
-                    <span class="h-2 w-2 animate-pulse rounded-full bg-rosookh-blush"></span>
-                    <span data-tilawa-live-text class="text-xs text-rosookh-textMuted">أنا أسمعك…</span>
-                    <div data-tilawa-level-wrap class="hidden h-2 w-40 overflow-hidden rounded-full bg-rosookh-border">
-                        <div data-tilawa-level class="h-full w-0 rounded-full bg-rosookh-leaf"></div>
-                    </div>
-                </div>
-
-                <p data-tilawa-status class="mt-2 text-xs text-rosookh-textMuted"></p>
-
-                <pre data-tilawa-detail dir="ltr"
-                     class="mt-2 hidden max-h-40 overflow-auto rounded-lg bg-white/70 p-2 text-left text-[0.65rem] leading-5 text-rosookh-textMuted"></pre>
-                <button type="button" data-tilawa-copy
-                        class="mt-2 hidden rounded-lg border border-rosookh-border px-2 py-1 text-[0.65rem] text-rosookh-textMuted">
-                    نسخ التشخيص
-                </button>
-
-                <p class="mt-1 text-[0.65rem] text-rosookh-textMuted">
-                    لا يقيّم التجويد أو المخارج.
-                </p>
-            </div>
-        </div>
-
         <!-- Ayah Cards -->
         <div class="card overflow-hidden">
             <div class="divide-y divide-rosookh-border/50" id="recite-container">
@@ -242,7 +191,6 @@
     </div>
 
 @push('scripts')
-@vite('resources/js/tilawa-pilot.js')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const slides = document.querySelectorAll('.recite-ayah');
@@ -978,8 +926,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const engine = new SR();
         recognition = engine;
-        engine.lang = 'ar-SA';
-        engine.continuous = true;
+        // على أندرويد continuous=true كثيراً ما يفتح جلسة ما تلقط ولا كلمة،
+        // فنجعلها جلسة واحدة ونعيد التشغيل من onend (وهذا موجود أصلاً).
+        const isAndroid = /Android/i.test(navigator.userAgent);
+
+        // لو تكررت جلسات فاضية نبدّل اللغة كبديل احتياطي
+        engine.lang = window.__micLangAlt ? 'ar' : 'ar-SA';
+        engine.continuous = !isAndroid;
         engine.interimResults = true;
         engine.maxAlternatives = 1;
 
@@ -989,12 +942,14 @@ document.addEventListener('DOMContentLoaded', () => {
             interimConsumed = new Map();
             lastHeardAt = Date.now();
             restartFailures = 0;
+            window.__micHeard = false;
         };
 
         engine.onresult = (event) => {
             if (recognition !== engine) return;
 
             lastHeardAt = Date.now();
+            window.__micHeard = true;
 
             let interim = '';
 
@@ -1025,7 +980,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         engine.onerror = (event) => {
             if (recognition !== engine) return;
-            if (event.error === 'no-speech' || event.error === 'aborted') return;
+            if (event.error === 'aborted') return;
+
+            // «لا كلام»: الجلسة فاضية — نوضّح السبب بدل صمت كامل
+            if (event.error === 'no-speech') {
+                window.__micNoSpeech = (window.__micNoSpeech || 0) + 1;
+
+                const line = heardEl(activeMicIndex);
+                if (line && window.__micNoSpeech === 3) {
+                    line.textContent = 'المايك مفتوح بس ما وصلنا صوت — قرّب الجهاز، تكلم أعلى، وتأكد أن المايك مش مكتوم ولا محظور لكروم من إعدادات الجهاز.';
+                }
+
+                return;
+            }
 
             if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
                 const line = heardEl(activeMicIndex);
@@ -1045,12 +1012,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!listening || activeMicIndex === null) return;
 
+            // جلسة فاضية: نبدّل اللغة للمحاولة التالية بدل تكرار نفس الصمت
+            if (!window.__micHeard) window.__micLangAlt = !window.__micLangAlt;
+
             scheduleRecognitionRestart();
         };
 
         try {
             engine.start();
+            window.__micNoSpeech = 0;
         } catch (error) {
+            // نُظهر سبب فشل البدء بدل إعادة محاولة صامتة
+            const line = activeMicIndex !== null ? heardEl(activeMicIndex) : null;
+            const code = error?.name || error?.message || 'خطأ';
+
+            if (line) {
+                line.textContent = `تعذر بدء المايك (${code}) — أعد المحاولة، أو اسمح بالمايك من أيقونة القفل.`;
+            }
+
             scheduleRecognitionRestart();
         }
     }

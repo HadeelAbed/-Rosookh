@@ -371,7 +371,9 @@ if (root) {
 
         // العربية العامة تعمل على أجهزة أندرويد أكثر من ar-SA التي قد تبدأ صامتة
         engine.lang = 'ar';
-        engine.continuous = true;
+        // على أندرويد continuous=true كثيراً ما يفتح جلسة ما تلقط ولا كلمة،
+        // فنعتمد جلسة واحدة مع إعادة التشغيل من onend.
+        engine.continuous = !/Android/i.test(navigator.userAgent || '');
         engine.interimResults = true;
         engine.maxAlternatives = 1;
 
