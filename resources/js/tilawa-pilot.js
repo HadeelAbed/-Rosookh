@@ -399,6 +399,7 @@ if (root) {
             if (state.recognition !== engine) return;
 
             state.lastHeardAt = Date.now();
+            state.noSpeech = 0;
             liveWrap?.classList.remove('hidden');
 
             let interim = '';
@@ -444,7 +445,18 @@ if (root) {
 
             const reason = event.error || '';
 
-            if (reason === 'no-speech' || reason === 'aborted') return;
+            if (reason === 'aborted') return;
+
+            // «لا كلام»: جلسة فاضية — نوضّح للقارئ بدل صمت كامل
+            if (reason === 'no-speech') {
+                state.noSpeech = (state.noSpeech || 0) + 1;
+
+                if (state.noSpeech === 2) {
+                    say('المايك شغّال بس ما وصلنا صوت واضح — قرّب الجهاز، تكلم أعلى، وتأكد أن المايك مش مكتوم.');
+                }
+
+                return;
+            }
 
             if (reason === 'not-allowed' || reason === 'service-not-allowed' || reason === 'audio-capture') {
                 say('الميكروفون محظور أو مشغول — اسمح به من أيقونة القفل بجانب العنوان، وسكّر أي تطبيق يستخدم المايك.');
@@ -595,29 +607,6 @@ if (root) {
             return;
         }
 
-        startBtn.disabled = true;
-        say('نجهّز المايك…');
-
-        let stream = null;
-
-        try {
-            stream = await requestMicrophone();
-            stream.getTracks().forEach((track) => track.stop());
-        } catch (error) {
-            startBtn.disabled = false;
-            showMicrophoneError(error);
-
-            return;
-        }
-
-        // أُلغي البدء أثناء انتظار الإذن: نرجّع الزر لحالته بلا تشغيل المايك
-        if (state.token !== token) {
-            startBtn.disabled = false;
-            say('تم إلغاء البدء — اضغط «ابدأ التسميع» عندما تكون جاهزاً.');
-
-            return;
-        }
-
         startBtn.disabled = false;
         startBtn.classList.add('hidden');
         stopBtn.classList.remove('hidden');
@@ -660,7 +649,19 @@ if (root) {
         focusSlide(index);
         say('بدأ التسميع — اقرأ بصوت واضح.');
 
+        // المحرك يبدأ داخل ضغطة الزر نفسها بلا انتظار — شرط أساسي على أندرويد،
+        // لأن البدء بعد await يفتح جلسة فاضية ما تلقط ولا كلمة.
         bootRecognition();
+
+        // إذن المايك يُفحص في الخلفية للتوضيح فقط (بدون تأخير البدء)
+        requestMicrophone()
+            .then((stream) => stream.getTracks().forEach((track) => track.stop()))
+            .catch((error) => {
+                if (state.token !== token || !state.running) return;
+
+                showMicrophoneError(error);
+                stop(false);
+            });
     }
 
     function stop(announce = true) {

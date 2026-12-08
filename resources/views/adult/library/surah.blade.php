@@ -1598,7 +1598,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return consumeWords(normalizeArabic(text).split(' ').filter(Boolean));
     }
 
-    async function startListening() {
+    function startListening() {
         if (!SR) {
             showAlert('متصفحك لا يدعم التسميع الصوتي. استخدم Chrome أو Edge.');
             return;
@@ -1609,27 +1609,31 @@ document.addEventListener('DOMContentLoaded', () => {
         restartFailures = 0;
         lastMistakeWord = { word: '', at: 0 };
 
-        try {
-            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-                throw new Error('insecure-context');
-            }
+        micBtn.textContent = 'إيقاف الاستماع';
+        micBtn.classList.add('bg-rosookh-blush');
 
-            // Android Chrome قد يعرّف SpeechRecognition لكن لا يبدأ الالتقاط
-            // إذا لم يُمنح إذن المايك صراحةً من نفس ضغطة المستخدم.
+        // مهم على أندرويد: المحرك لازم يبدأ داخل ضغطة الزر نفسها، بلا انتظار.
+        // لو انتظرنا إذن المايك ثم بدأنا، يفتح كروم جلسة فاضية ما تلقط ولا كلمة.
+        bootRecognition();
+
+        // بعد البدء نتحقق من إذن المايك فقط للتوضيح عند الرفض
+        if (navigator.mediaDevices?.getUserMedia) {
             microphoneCheck = navigator.mediaDevices.getUserMedia({ audio: true });
-            const stream = await microphoneCheck;
-            stream.getTracks().forEach(track => track.stop());
-            microphoneCheck = null;
+            microphoneCheck
+                .then(stream => {
+                    stream.getTracks().forEach(track => track.stop());
+                    microphoneCheck = null;
+                })
+                .catch(error => {
+                    microphoneCheck = null;
 
-            if (listening) bootRecognition();
-        } catch (error) {
-            microphoneCheck = null;
-            listening = false;
-            micBtn.textContent = 'ابدأ التسميع';
-            micBtn.classList.remove('bg-rosookh-blush');
-            showAlert(error?.name === 'NotAllowedError'
-                ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
-                : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
+                    if (!listening) return;
+
+                    showAlert(error?.name === 'NotAllowedError'
+                        ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
+                        : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
+                    stopListening();
+                });
         }
     }
 
@@ -1711,13 +1715,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            window.__tasmeeNoSpeech = 0;
+
             if (interim.trim() && !finished) {
                 heardEl.textContent = 'سمعت: ' + interim.trim();
             }
         };
 
         recognition.onerror = (event) => {
-            if (event.error === 'no-speech' || event.error === 'aborted') return;
+            if (event.error === 'aborted') return;
+
+            // «لا كلام»: الجلسة فاضية — نوضّح السبب بدل صمت كامل
+            if (event.error === 'no-speech') {
+                window.__tasmeeNoSpeech = (window.__tasmeeNoSpeech || 0) + 1;
+
+                if (window.__tasmeeNoSpeech === 2) {
+                    showAlert('المايك شغّال بس ما وصلنا صوت واضح — قرّب الجهاز، تكلم أعلى، وتأكد أن المايك مش مكتوم.');
+                }
+
+                return;
+            }
 
             if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
                 showAlert('لم يُسمح بالوصول إلى الميكروفون. اسمح به من أيقونة القفل في شريط العنوان.');
@@ -2346,7 +2363,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return consumeWords(normalizeArabic(text).split(' ').filter(Boolean));
     }
 
-    async function startListening() {
+    function startListening() {
         if (!SR) {
             showAlert('التسميع الصوتي يحتاج Chrome أو Edge مع اتصال بالإنترنت.');
             return;
@@ -2366,26 +2383,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
         focusAyah(words[pointer].number);
 
-        try {
-            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-                throw new Error('insecure-context');
-            }
+        micLabel.textContent = 'إيقاف الاستماع';
+        micBtn.classList.add('bg-rosookh-blush');
 
-            // نطلب الإذن من داخل ضغطة زر المايك قبل تشغيل SpeechRecognition.
+        // على أندرويد لازم المحرك يبدأ داخل ضغطة الزر نفسها بلا انتظار،
+        // وإلا يفتح كروم جلسة فاضية ما تلقط ولا كلمة.
+        bootRecognition();
+
+        // إذن المايك يُفحص في الخلفية للتوضيح فقط
+        if (navigator.mediaDevices?.getUserMedia) {
             microphoneCheck = navigator.mediaDevices.getUserMedia({ audio: true });
-            const stream = await microphoneCheck;
-            stream.getTracks().forEach(track => track.stop());
-            microphoneCheck = null;
+            microphoneCheck
+                .then(stream => {
+                    stream.getTracks().forEach(track => track.stop());
+                    microphoneCheck = null;
+                })
+                .catch(error => {
+                    microphoneCheck = null;
 
-            if (listening) bootRecognition();
-        } catch (error) {
-            microphoneCheck = null;
-            listening = false;
-            micLabel.textContent = 'سمّع بصوتك';
-            micBtn.classList.remove('bg-rosookh-blush');
-            showAlert(error?.name === 'NotAllowedError'
-                ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
-                : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
+                    if (!listening) return;
+
+                    showAlert(error?.name === 'NotAllowedError'
+                        ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
+                        : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
+                    stopListening();
+                });
         }
     }
 
@@ -2466,6 +2488,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            window.__tasmeeNoSpeech = 0;
+
             if (interim.trim() && listening) {
                 heardEl.textContent = 'سمعت: ' + interim.trim();
             }
@@ -2473,7 +2497,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         engine.onerror = (event) => {
             if (recognition !== engine) return;
-            if (event.error === 'no-speech' || event.error === 'aborted') return;
+            if (event.error === 'aborted') return;
+
+            if (event.error === 'no-speech') {
+                window.__tasmeeNoSpeech = (window.__tasmeeNoSpeech || 0) + 1;
+
+                if (window.__tasmeeNoSpeech === 2) {
+                    heardEl.textContent = 'المايك شغّال بس ما وصلنا صوت واضح — قرّب الجهاز وتكلم أعلى وتأكد أن المايك مش مكتوم.';
+                }
+
+                return;
+            }
 
             if (event.error === 'not-allowed' || event.error === 'service-not-allowed' || event.error === 'audio-capture') {
                 showAlert('لم يُسمح بالوصول إلى الميكروفون. اسمح به من أيقونة القفل في شريط العنوان.');
