@@ -653,17 +653,9 @@ if (root) {
 
         // المحرك يبدأ داخل ضغطة الزر نفسها بلا انتظار — شرط أساسي على أندرويد،
         // لأن البدء بعد await يفتح جلسة فاضية ما تلقط ولا كلمة.
+        // وممنوع نطلب getUserMedia هنا: على أندرويد يخطف المايك من محرك التعرّف
+        // (Chromium 41083534) فيبدأ المحرك بلا صوت.
         bootRecognition();
-
-        // إذن المايك يُفحص في الخلفية للتوضيح فقط (بدون تأخير البدء)
-        requestMicrophone()
-            .then((stream) => stream.getTracks().forEach((track) => track.stop()))
-            .catch((error) => {
-                if (state.token !== token || !state.running) return;
-
-                showMicrophoneError(error);
-                stop(false);
-            });
     }
 
     function stop(announce = true) {

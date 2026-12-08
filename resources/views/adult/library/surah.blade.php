@@ -1616,25 +1616,6 @@ document.addEventListener('DOMContentLoaded', () => {
         // لو انتظرنا إذن المايك ثم بدأنا، يفتح كروم جلسة فاضية ما تلقط ولا كلمة.
         bootRecognition();
 
-        // بعد البدء نتحقق من إذن المايك فقط للتوضيح عند الرفض
-        if (navigator.mediaDevices?.getUserMedia) {
-            microphoneCheck = navigator.mediaDevices.getUserMedia({ audio: true });
-            microphoneCheck
-                .then(stream => {
-                    stream.getTracks().forEach(track => track.stop());
-                    microphoneCheck = null;
-                })
-                .catch(error => {
-                    microphoneCheck = null;
-
-                    if (!listening) return;
-
-                    showAlert(error?.name === 'NotAllowedError'
-                        ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
-                        : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
-                    stopListening();
-                });
-        }
     }
 
     // كروم يقطع الجلسة بعد صمت ويعيد ترقيم النتائج من الصفر؛ نبدأ كل محاولة
@@ -2390,25 +2371,6 @@ document.addEventListener('DOMContentLoaded', () => {
         // وإلا يفتح كروم جلسة فاضية ما تلقط ولا كلمة.
         bootRecognition();
 
-        // إذن المايك يُفحص في الخلفية للتوضيح فقط
-        if (navigator.mediaDevices?.getUserMedia) {
-            microphoneCheck = navigator.mediaDevices.getUserMedia({ audio: true });
-            microphoneCheck
-                .then(stream => {
-                    stream.getTracks().forEach(track => track.stop());
-                    microphoneCheck = null;
-                })
-                .catch(error => {
-                    microphoneCheck = null;
-
-                    if (!listening) return;
-
-                    showAlert(error?.name === 'NotAllowedError'
-                        ? 'لم يُسمح بالمايك. افتح إعدادات الموقع من علامة القفل، فعّل الميكروفون، ثم أعد المحاولة.'
-                        : 'تعذر فتح المايك. تأكد أن الموقع HTTPS وأن المايك غير مستخدم في تطبيق آخر.');
-                    stopListening();
-                });
-        }
     }
 
     // كروم يقطع الجلسة بعد صمت ويعيد ترقيم النتائج؛ كل محاولة تبدأ بمحرّك جديد
