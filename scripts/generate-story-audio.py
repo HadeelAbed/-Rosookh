@@ -67,15 +67,23 @@ def is_grandfather_context(ctx: str) -> bool:
 
 
 def scene_parts(text: str) -> list[tuple[str, str]]:
-    """قسّم المشهد إلى مقاطع، لكل مقطع الصوت المناسب.
+    """المشهد كله بصوت واحد: الجدّ يحكي لحفيده.
 
-    كل اقتباس «...» يُعتبر حواراً: إن سبقه ذكر جدّ/عمّ/أب/... → صوت الجدّ،
-    وإلا → صوت الحفيد. السرد (ما بين الاقتباسات) → صوت الجدّ.
-
-    ملاحظة مهمة: edge-tts لا يدعم SSML متعدد الأصوات، وإرسال SSML يجعل الخدمة
-    تنطق الوسوم نفسها بالإنجليزية («voice name ar-SA-…»). لذلك نولّد كل مقطع
-    بصوته مستقلاً ثم نلصق مقاطع MP3 كما هي.
+    كان الحوار يُقرأ بصوت الحفيد، فبدا المشهد كأنه مسرحية بممثلين. المطلوب
+    سرد حكاية بصوت راوٍ واحد، فيُقرأ كل شيء بصوت الجدّ، والمقاطع بلا حروف
+    تُحذف لأنها تفشل الخدمة.
     """
+    speech = re.sub(r'[«»"]', ' ', text or '')
+    speech = re.sub(r"\s+", " ", speech).strip()
+
+    if len(re.findall(r"[\u0621-\u064A]", speech)) < 2:
+        return [(GRANDPA_VOICE, (text or '').strip())]
+
+    return [(GRANDPA_VOICE, speech)]
+
+
+def _legacy_scene_parts(text: str) -> list[tuple[str, str]]:
+    """الطريقة القديمة (صوت الجدّ + صوت الحفيد) — محفوظة للمرجع فقط."""
     parts: list[tuple[str, str]] = []
     cursor = 0
     for m in QUOTE_RE.finditer(text):
