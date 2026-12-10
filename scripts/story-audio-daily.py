@@ -84,12 +84,25 @@ def upload(names: list[str]) -> tuple[int, int]:
 
     for name in names:
         local = AUDIO / name
-        remote = f"{FTP_HOST}{FTP_DIR}/{name}"
+        temp = f"zz-{name}.new"
+
+        # الاستضافة لا تستبدل محتوى ملف موجود (تبقى النسخة القديمة)،
+        # لذلك نرفع باسم مؤقت ثم نحذف القديم ونعيد التسمية.
         for attempt in range(3):
-            result = subprocess.run(
+            up = subprocess.run(
                 ["curl", "-sS", "--connect-timeout", "25", "-K", str(CURLRC),
-                 "-T", str(local), remote], capture_output=True)
-            if result.returncode == 0:
+                 "-T", str(local), f"{FTP_HOST}{FTP_DIR}/{temp}"], capture_output=True)
+            if up.returncode != 0:
+                time.sleep(3)
+                continue
+
+            move = subprocess.run(
+                ["curl", "-sS", "--connect-timeout", "25", "-K", str(CURLRC),
+                 "-Q", f"DELE {FTP_DIR}/{name}",
+                 "-Q", f"RNFR {FTP_DIR}/{temp}",
+                 "-Q", f"RNTO {FTP_DIR}/{name}",
+                 f"{FTP_HOST}/", "-o", os.devnull], capture_output=True)
+            if move.returncode == 0:
                 ok += 1
                 print("[up]", name, flush=True)
                 break
