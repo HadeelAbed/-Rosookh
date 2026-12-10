@@ -1,0 +1,63 @@
+name: Story audio daily
+
+# دفعة يومية من سرد الحكايات بصوت الجدّ الحكواتي (Gemini TTS · Algieba).
+# تعمل على خوادم GitHub، فلا حاجة أن يكون جهازك مفتوحاً.
+# الحصة المجانية ١٠ مشاهد في اليوم، فتأخذ الدفعة عشرة وتتوقف.
+
+on:
+  schedule:
+    - cron: '0 3 * * *'   # 03:00 UTC كل يوم
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: story-audio
+  cancel-in-progress: false
+
+jobs:
+  narrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install ffmpeg and curl
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg curl
+
+      - name: Write FTP credentials
+        env:
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          mkdir -p var/deploy
+          {
+            printf 'user = "%s:%s"\n' "$FTP_USER" "$FTP_PASS"
+            printf 'ftp-pasv\ndisable-epsv\nconnect-timeout = 30\n'
+          } > var/deploy/curlrc
+          chmod 600 var/deploy/curlrc
+
+      - name: Generate, compress, upload
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/story-audio-daily.py --limit 10
+
+      - name: Commit new audio
+        run: |
+          git config user.name  "rosookh-bot"
+          git config user.email "bot@rosookh.local"
+          git add public/audio/stories storage/app/gemini-voice.json storage/app/generated-narration.json
+          if git diff --cached --quiet; then
+            echo "لا جديد اليوم"
+            exit 0
+          fi
+          git commit -m "سرد الحكايات: دفعة يومية بصوت الجدّ الحكواتي"
+          git push
