@@ -33,6 +33,11 @@ OUTPUT_DIR = ROOT / "public" / "audio" / "stories"
 GRANDPA_VOICE = "ar-SA-HamedNeural"
 GRANDSON_VOICE = "ar-SA-ZariyahNeural"
 
+# نبرة الطفل: نرفع تردد صوت الحفيد لأن الخدمة لا تقدّم صوت طفل جاهزاً
+CHILD_PITCH = "+45Hz"
+CHILD_RATE = "+4%"
+GRANDPA_RATE = "-6%"
+
 GRANDPA_KEYWORDS = ["جد", "جدّ", "أب", "أبي", "عم", "عمّ", "إمام", "أستاذ", "معلّم", "معلم",
                     "نبي", "رب", "الله", "رسول", "قاض", "حاكم", "ملك"]
 
@@ -67,23 +72,12 @@ def is_grandfather_context(ctx: str) -> bool:
 
 
 def scene_parts(text: str) -> list[tuple[str, str]]:
-    """المشهد كله بصوت واحد: الجدّ يحكي لحفيده.
+    """المشهد بصوتين: الجدّ يسرد، والطفل يقرأ حواره.
 
-    كان الحوار يُقرأ بصوت الحفيد، فبدا المشهد كأنه مسرحية بممثلين. المطلوب
-    سرد حكاية بصوت راوٍ واحد، فيُقرأ كل شيء بصوت الجدّ، والمقاطع بلا حروف
-    تُحذف لأنها تفشل الخدمة.
+    السرد (ما بين الاقتباسات) بصوت الجدّ. كل اقتباس «...» حوار: إن سبقه
+    ذكر جدّ/أب/معلّم/نبي → صوت الجدّ، وإلا → صوت الطفل، مع رفع النبرة
+    حتى تسمع نبرة طفل.
     """
-    speech = re.sub(r'[«»"]', ' ', text or '')
-    speech = re.sub(r"\s+", " ", speech).strip()
-
-    if len(re.findall(r"[\u0621-\u064A]", speech)) < 2:
-        return [(GRANDPA_VOICE, (text or '').strip())]
-
-    return [(GRANDPA_VOICE, speech)]
-
-
-def _legacy_scene_parts(text: str) -> list[tuple[str, str]]:
-    """الطريقة القديمة (صوت الجدّ + صوت الحفيد) — محفوظة للمرجع فقط."""
     parts: list[tuple[str, str]] = []
     cursor = 0
     for m in QUOTE_RE.finditer(text):
@@ -112,13 +106,21 @@ def _legacy_scene_parts(text: str) -> list[tuple[str, str]]:
     return parts or [(GRANDPA_VOICE, text.strip())]
 
 
-async def synth(text: str, path: Path) -> None:
+def _speak(text: str, voice: str):
+    """نسخة Communicate بضبط نبرة مناسب لكل صوت."""
     import edge_tts as _et
 
+    if voice == GRANDSON_VOICE:
+        return _et.Communicate(text, voice, pitch=CHILD_PITCH, rate=CHILD_RATE)
+
+    return _et.Communicate(text, voice, rate=GRANDPA_RATE)
+
+
+async def synth(text: str, path: Path) -> None:
     parts = scene_parts(text)
 
     if len(parts) == 1:
-        await _et.Communicate(parts[0][1], parts[0][0]).save(str(path))
+        await _speak(parts[0][1], parts[0][0]).save(str(path))
 
         return
 
@@ -130,7 +132,7 @@ async def synth(text: str, path: Path) -> None:
 
         for attempt in range(4):
             try:
-                await _et.Communicate(segment, voice).save(str(temp))
+                await _speak(segment, voice).save(str(temp))
 
                 if temp.exists() and temp.stat().st_size > 0:
                     break
