@@ -31,6 +31,9 @@ KEY_FILE = ROOT / "storage" / "app" / "google-tts-key.txt"
 # سجل الملفات المولّدة آلياً، حتى لا تُحسب "تسجيلاً بشرياً" في ورقة التسجيل
 MANIFEST = ROOT / "storage" / "app" / "generated-narration.json"
 
+# سجل المشاهد التي أُنتجت بصوت الجدّ الحكواتي (Gemini)، حتى نعرف المكتمل من غيره
+VOICE_MANIFEST = ROOT / "storage" / "app" / "gemini-voice.json"
+
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_MODEL = "gemini-3.8-flash-tts"
 # صوت جدّ: ثقيل هادئ، مناسب لحكايات الأطفال (Algieba = Smooth/heavy, مسن)
@@ -46,6 +49,20 @@ PREBUILT_VOICES = [
     "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi",
     "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat",
 ]
+
+
+def gemini_keys() -> set[str]:
+    """المشاهد التي لها صوت الجدّ الحكواتي بالفعل."""
+    try:
+        return set(json.loads(VOICE_MANIFEST.read_text(encoding="utf-8")))
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def mark_voice(key: str) -> None:
+    keys = gemini_keys()
+    keys.add(key)
+    VOICE_MANIFEST.write_text(json.dumps(sorted(keys), ensure_ascii=False), encoding="utf-8")
 
 
 def mark_generated(key: str) -> None:
@@ -184,6 +201,13 @@ def main() -> int:
         help="تجاهل الإخراج الصوتي لكل مشهد (performance في surah-stories.json)",
     )
     parser.add_argument("--force", action="store_true", help="إعادة توليد الملفات المولّدة آلياً")
+    parser.add_argument("--limit", type=int, default=0, help="أقصى عدد مشاهد في هذه الدفعة (0 = بلا حد)")
+    parser.add_argument(
+        "--force-mp3",
+        action="store_true",
+        help="إعادة توليد مشاهد لها mp3 جاهز (افتراضياً تُتخطّى لأنها مكتملة)",
+    )
+    parser.add_argument("--delay", type=float, default=2.0, help="مهلة بين الطلبات بالثواني")
     parser.add_argument("--force-human", action="store_true", help="إعادة توليد تسجيلات ولي الأمر too (خطر)")
     parser.add_argument("--list-voices", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="عرض المشاهد دون توليد")
@@ -245,6 +269,8 @@ def main() -> int:
     except Exception:  # noqa: BLE001
         generated = set()
 
+    voice_keys = gemini_keys()
+
     made = skipped = failed = 0
 
     for number, index, text, scene_style in jobs:
@@ -258,6 +284,13 @@ def main() -> int:
             skipped += 1
             continue
 
+        # مكتمل = له mp3 جاهز وهو من صوت الجدّ (mp3 القديم من صوت آخر يُعاد توليده)
+        finished = OUTPUT_DIR / f"{number}-{index}.mp3"
+        if (scene_key in voice_keys and finished.exists()
+                and finished.stat().st_size > 8000 and not args.force_mp3):
+            skipped += 1
+            continue
+
         if target.exists() and target.stat().st_size > 8000 and not args.force and not args.force_human:
             skipped += 1
             continue
@@ -268,14 +301,26 @@ def main() -> int:
             )
             target.write_bytes(audio)
             mark_generated(f"{number}-{index}")
+            mark_voice(f"{number}-{index}")
             made += 1
             print(f"[ok] {target.name} ({target.stat().st_size // 1024} KB)", flush=True)
         except Exception as exc:  # noqa: BLE001
             failed += 1
             print(f"[x] {target.name}: {exc}", flush=True)
 
+            # الحصة اليومية انتهت: التوقف خير من إهدار الوقت في إعادة المحاولة
+            if "429" in str(exc):
+                print("[stop] الحصة المجانية انتهت — نكمل في الدفعة القادمة", flush=True)
+
+                break
+
         # مهلة صغيرة بين الطلبات لتقليل الازدحام
-        time.sleep(2)
+        time.sleep(args.delay)
+
+        if args.limit and made >= args.limit:
+            print(f"[stop] وصلنا حد الدفعة ({args.limit})", flush=True)
+
+            break
 
     print(f"\nالإجمالي: {len(jobs)} · جديد: {made} · موجود: {skipped} · فشل: {failed}")
 
