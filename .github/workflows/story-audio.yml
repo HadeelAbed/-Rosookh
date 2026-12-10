@@ -6,7 +6,9 @@ name: Story audio daily
 
 on:
   schedule:
-    - cron: '0 3 * * *'   # 03:00 UTC كل يوم
+    # 10:00 UTC = 13:00 بتوقيت الأردن، أي بعد تجدد حصة Gemini المجانية
+    # (تتجدد منتصف الليل بتوقيت المحيط الهادي = ٠٨:٠٠ UTC)
+    - cron: '0 10 * * *'
   workflow_dispatch: {}
 
 permissions:
