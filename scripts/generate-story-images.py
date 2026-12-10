@@ -208,6 +208,8 @@ def main() -> int:
     parser.add_argument("--surah", type=int, default=None)
     parser.add_argument("--only", nargs="*", default=None, help="مفاتيح محددة مثل 105-5 108-2")
     parser.add_argument("--force", action="store_true", help="إعادة توليد الموجود")
+    parser.add_argument("--limit", type=int, default=0, help="أقصى عدد صور في هذه الدفعة (0 = بلا حد)")
+    parser.add_argument("--covers", action="store_true", help="أغلفة السور الناقصة فقط")
     args = parser.parse_args()
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -229,6 +231,24 @@ def main() -> int:
     if args.only:
         keys = [k for k in keys if k in set(args.only)]
 
+    # أغلفة السور: اسم الملف رقم السورة فقط، ومصدرها وصف الحكاية
+    covers = {}
+    if args.covers:
+        try:
+            stories = json.loads(DATA_FILE.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            stories = {}
+        for num, data in stories.items():
+            if (OUTPUT_DIR / f"{num}.jpg").exists():
+                continue
+            tagline = (data.get("tagline") or "").strip()
+            covers[num] = (
+                f"Children's picture-book cover for a gentle story about Surah {num}. {tagline} "
+                f"{SALEM} and {GRANDPA} together, warm and welcoming, calm hopeful mood, "
+                f"space at the top for a title, no text, no lettering."
+            )
+        keys = sorted(covers, key=int)
+
     made = skipped = failed = 0
     for key_name in keys:
         target = OUTPUT_DIR / f"{key_name}.jpg"
@@ -237,7 +257,10 @@ def main() -> int:
             continue
 
         try:
-            prompt = PROMPTS.get(key_name) or build_prompt(key_name)
+            if key_name in covers:
+                prompt = covers[key_name]
+            else:
+                prompt = PROMPTS.get(key_name) or build_prompt(key_name)
             raw = generate_with_retry(key, args.model, prompt, target.name)
             target.write_bytes(raw)
             made += 1
@@ -246,7 +269,18 @@ def main() -> int:
             failed += 1
             print(f"[x] {target.name}: {exc}", flush=True)
 
+            # الحصة اليومية انتهت: نكمل في الدفعة القادمة
+            if "429" in str(exc):
+                print("[stop] الحصة المجانية انتهت — نكمل غداً", flush=True)
+
+                break
+
         time.sleep(3)
+
+        if args.limit and made >= args.limit:
+            print(f"[stop] وصلنا حد الدفعة ({args.limit})", flush=True)
+
+            break
 
     print(f"\nالإجمالي: {len(keys)} · جديد: {made} · موجود: {skipped} · فشل: {failed}")
     return 0 if failed == 0 else 1

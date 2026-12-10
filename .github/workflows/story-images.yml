@@ -1,0 +1,71 @@
+name: Story images daily
+
+# دفعة يومية من صور مشاهد الحكايات عبر Gemini Image.
+# تعمل على خوادم GitHub، فلا حاجة أن يكون جهازك مفتوحاً.
+
+on:
+  schedule:
+    # 12:00 UTC = 15:00 بتوقيت الأردن، بعد تجدد الحصة المجانية
+    - cron: '0 12 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: story-images
+  cancel-in-progress: false
+
+jobs:
+  illustrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pillow and curl
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq curl
+          python -m pip install --quiet pillow
+
+      - name: Write FTP credentials
+        env:
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          mkdir -p var/deploy
+          {
+            printf 'user = "%s:%s"\n' "$FTP_USER" "$FTP_PASS"
+            printf 'ftp-pasv\ndisable-epsv\nconnect-timeout = 30\n'
+          } > var/deploy/curlrc
+          chmod 600 var/deploy/curlrc
+
+      - name: Surah covers first
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/story-image-daily.py --covers --limit 7
+
+      - name: Scene images
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/story-image-daily.py --limit 10
+
+      - name: Commit new images
+        run: |
+          git config user.name  "rosookh-bot"
+          git config user.email "bot@rosookh.local"
+          git add public/images/surah-stories
+          if git diff --cached --quiet; then
+            echo "لا جديد اليوم"
+            exit 0
+          fi
+          git commit -m "صور المشاهد: دفعة يومية"
+          git push
