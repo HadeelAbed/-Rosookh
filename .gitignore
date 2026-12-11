@@ -26,3 +26,4 @@ Thumbs.db
 
 # نسخة المرجع بصيغة .dat (الاستضافة تحجب .json)
 public/tilawa/v2/reference/*.dat
+/storage/framework/testing
