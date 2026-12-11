@@ -40,8 +40,13 @@
 
 @layer base {
   * { border-color: var(--color-rosookh-border); }
-  html { scroll-behavior: smooth; }
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
   body {
+    min-width: 0;
+    overflow-x: hidden;
     background-color: var(--color-rosookh-bg);
     background-image:
       radial-gradient(1100px 560px at 88% -12%, #D5EFE3 0%, transparent 62%),
@@ -52,6 +57,8 @@
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+  img, svg, video, canvas { max-width: 100%; }
+  button, a, input, select, textarea { touch-action: manipulation; }
   h1, h2, h3, h4, .font-heading { font-family: var(--font-heading); letter-spacing: 0; }
   [dir="rtl"] { direction: rtl; }
   *:focus-visible { outline: 2px solid var(--color-rosookh-primary); outline-offset: 2px; }
@@ -81,6 +88,7 @@
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  min-height: 2.75rem;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -115,7 +123,7 @@
 .btn-ghost { color: var(--color-rosookh-primary); background-color: transparent; }
 .btn-ghost:hover { background-color: rgba(47, 125, 107, 0.1); color: var(--color-rosookh-primaryDeep); }
 
-.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8125rem; border-radius: 0.65rem; }
+.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8125rem; border-radius: 0.65rem; min-height: 2.75rem; }
 .btn-lg { padding: 0.9rem 1.75rem; font-size: 1.0625rem; }
 .btn-xl { padding: 1.05rem 2.25rem; font-size: 1.125rem; }
 
@@ -337,6 +345,7 @@
 
 /* ---------- Pagination ---------- */
 .pagination { display: flex; align-items: center; gap: 0.25rem; }
+.pagination { flex-wrap: wrap; }
 .pagination-link {
   padding: 0.4rem 0.8rem;
   font-size: 0.85rem;
@@ -695,6 +704,25 @@
   @keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
 
   .star-twinkle { animation: twinkle 5s ease-in-out infinite; }
+
+  @media (max-width: 639px) {
+    .btn, .btn-primary, .btn-secondary, .btn-outline, .btn-ghost, .btn-success, .btn-danger {
+      max-width: 100%;
+      white-space: normal;
+      line-height: 1.35;
+      text-align: center;
+    }
+
+    .btn-sm { min-height: 2.75rem; }
+
+    .audio-player { flex-wrap: wrap; }
+    .audio-progress { min-width: 0; }
+
+    .modal-overlay { align-items: flex-end; padding: 0.75rem; }
+    .modal-content { max-height: calc(100dvh - 1.5rem); }
+
+    body { background-attachment: scroll; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

@@ -60,6 +60,8 @@ class UserController extends Controller
             'password' => Hash::make($request->password),
             'type' => $request->type,
             'is_active' => $request->boolean('is_active', true),
+            // الحساب الذي ينشئه الأدمن لا يحتاج رسالة تأكيد لا تصله من الاستضافة المجانية
+            'email_verified_at' => $request->boolean('verify_email', true) ? now() : null,
         ]);
 
         if ($request->filled('roles')) {
@@ -130,6 +132,15 @@ class UserController extends Controller
 
         if ($request->filled('password')) {
             $user->update(['password' => Hash::make($request->password)]);
+        }
+
+        // توثيق البريد أو إلغاؤه من لوحة الإدارة
+        $verified = $request->boolean('verify_email');
+
+        if ($verified && $user->email_verified_at === null) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        } elseif (! $verified && $user->email_verified_at !== null) {
+            $user->forceFill(['email_verified_at' => null])->save();
         }
 
         if ($request->type === User::TYPE_ADMIN) {

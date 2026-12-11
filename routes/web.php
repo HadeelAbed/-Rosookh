@@ -352,7 +352,21 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
                 ];
             })->values();
 
+        // نشاط آخر ٧ أيام من الجلسات الحقيقية (لا أرقام عشوائية)
+        $activity = collect(range(6, 0))->map(function (int $ago) use ($user) {
+            $day = today()->subDays($ago);
+
+            return [
+                'date' => $day,
+                'count' => $user->sessions()
+                    ->whereDate('started_at', $day->toDateString())
+                    ->completed()
+                    ->count(),
+            ];
+        });
+
         return view('adult.progress.index', [
+            'activity' => $activity,
             'totalMemorized' => $items->where('status', 'done')->sum('ayahs_count'),
             'totalTime' => intdiv($seconds, 3600).' ساعة '.intdiv($seconds % 3600, 60).' دقيقة',
             'currentStreak' => $user->adultProfile?->current_streak ?? 0,

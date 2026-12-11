@@ -65,14 +65,21 @@
 
         <div class="card p-6">
             <h2 class="font-heading text-lg text-rosookh-text mb-1">ربط حساب طفل مسجّل</h2>
-            <p class="text-sm text-rosookh-textMuted mb-4">أدخل البريد الإلكتروني المستخدم في حساب الطفل.</p>
+            <p class="text-sm text-rosookh-textMuted mb-4">أدخل البريد الإلكتروني المستخدم في حساب الطفل وكلمة سرّه، حتى يتأكد أن الحساب لك.</p>
 
-            <form method="POST" action="{{ route('parent.children.store') }}" class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-3 items-end">
+            <form method="POST" action="{{ route('parent.children.store') }}" class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-3 items-end">
                 @csrf
                 <div>
                     <label for="email" class="label">البريد الإلكتروني</label>
                     <input id="email" name="email" type="email" value="{{ old('email') }}" class="input" placeholder="child@example.com" required>
                     @error('email')
+                        <p class="helper-text text-rosookh-blush mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div>
+                    <label for="link_child_password" class="label">كلمة سر الطفل</label>
+                    <input id="link_child_password" name="child_password" type="password" class="input" autocomplete="off" required>
+                    @error('child_password')
                         <p class="helper-text text-rosookh-blush mt-1">{{ $message }}</p>
                     @enderror
                 </div>

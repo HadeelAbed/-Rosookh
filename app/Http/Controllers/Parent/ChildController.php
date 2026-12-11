@@ -35,11 +35,14 @@ class ChildController extends Controller
     {
         $parent = Auth::user();
 
+        // تأكيد الملكية: كلمة سر الطفل نفسها، فلا يربط أحد طفلاً لا يعرفه
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
+            'child_password' => ['required', 'string'],
             'relationship' => ['nullable', 'string', 'in:father,mother,guardian,teacher'],
         ], [], [
             'email' => 'البريد الإلكتروني',
+            'child_password' => 'كلمة سر الطفل',
             'relationship' => 'صلة القرابة',
         ]);
 
@@ -51,6 +54,10 @@ class ChildController extends Controller
 
         if ($child->id === $parent->id) {
             return back()->withInput()->with('error', 'لا يمكن ربط حسابك بحسابك نفسه.');
+        }
+
+        if (! Hash::check($data['child_password'], $child->password)) {
+            return back()->withInput()->with('error', 'كلمة سر الطفل غير صحيحة. أدخل كلمة السر التي أنشأت بها حسابه.');
         }
 
         $link = ParentChild::where('parent_id', $parent->id)

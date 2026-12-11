@@ -4,7 +4,7 @@
 
 ## التقنية
 
-- **Backend:** Laravel 11
+- **Backend:** Laravel 12
 - **Frontend:** Laravel Blade + Tailwind CSS + Vanilla JS
 - **Database:** MySQL 8.0
 - **Auth:** Laravel Breeze + Spatie Permissions

@@ -68,7 +68,7 @@
                     <a href="{{ route('child.task.show', $currentTask) }}" class="btn btn-primary btn-lg w-full">هيا نبدأ</a>
                 </div>
 
-                <div class="grid grid-cols-3 gap-3 mt-4">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-4">
                     @foreach ([
                         ['استمع', route('child.task.show', ['planItem' => $currentTask, 'step' => 1]), 'M9 18V6l10-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zm10-2a3 3 0 11-6 0 3 3 0 016 0z'],
                         ['اقرأ', route('child.task.show', ['planItem' => $currentTask, 'step' => 2]), 'M12 6.25v13m0-13C10.83 5.48 9.25 5 7.5 5S4.17 5.48 3 6.25v13C4.17 18.48 5.75 18 7.5 18s3.33.48 4.5 1.25'],
@@ -145,7 +145,7 @@
         @endif
 
         {{-- أرقام --}}
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div class="stat-card text-center">
                 <p class="stat-value">{{ $currentStreak }}</p>
                 <p class="stat-note">أيام متتالية</p>

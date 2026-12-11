@@ -63,6 +63,11 @@
                 <span class="text-sm text-rosookh-text">الحساب نشط</span>
             </label>
 
+            <label class="flex items-center gap-3">
+                <input type="checkbox" name="verify_email" value="1" class="w-4 h-4" {{ old('verify_email', true) ? 'checked' : '' }}>
+                <span class="text-sm text-rosookh-text">البريد موثّق (بدون رسالة تاكيد)</span>
+            </label>
+
             <div class="flex items-center gap-3">
                 <button type="submit" class="btn-primary">حفظ</button>
                 <a href="{{ route('admin.users.index') }}" class="btn-outline">إلغاء</a>

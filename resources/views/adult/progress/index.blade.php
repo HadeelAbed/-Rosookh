@@ -85,7 +85,22 @@
             <div class="card p-6">
                 <h2 class="font-heading text-lg text-rosookh-text mb-4">نشاط الأسبوع الماضي</h2>
                 <div class="flex flex-wrap gap-1 justify-center" id="activity-heatmap">
-                    <!-- Filled by JS -->
+                    @foreach ($activity as $day)
+                        @php
+                            $level = match (true) {
+                                $day['count'] === 0 => 0,
+                                $day['count'] === 1 => 1,
+                                $day['count'] === 2 => 2,
+                                $day['count'] <= 4 => 3,
+                                default => 4,
+                            };
+                            $levels = ['bg-rosookh-border', 'bg-rosookh-primary/20', 'bg-rosookh-primary/50', 'bg-rosookh-primary', 'bg-rosookh-primaryDeep'];
+                        @endphp
+                        <div class="w-10 h-10 rounded {{ $levels[$level] }} flex items-center justify-center text-xs font-medium {{ $level > 0 ? 'text-rosookh-ink' : 'text-rosookh-textMuted' }}"
+                             title="{{ $day['date']->format('Y-m-d') }} · {{ $day['count'] }} جلسة">
+                            {{ $level > 0 ? '✓' : '' }}
+                        </div>
+                    @endforeach
                 </div>
                 <div class="flex justify-center gap-4 mt-4 text-xs text-rosookh-textMuted">
                     <div class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-rosookh-border"></span> لا نشاط</div>
@@ -169,26 +184,5 @@
             </div>
         </div>
     </div>
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    // Activity heatmap (mock data for now)
-    const heatmap = document.getElementById('activity-heatmap');
-    const today = new Date();
-    for (let i = 6; i >= 0; i--) {
-        const date = new Date(today);
-        date.setDate(today.getDate() - i);
-        const intensity = Math.floor(Math.random() * 5); // 0-4
-        const colors = ['bg-rosookh-border', 'bg-rosookh-primary/20', 'bg-rosookh-primary/50', 'bg-rosookh-primary', 'bg-rosookh-primaryDeep'];
-        const day = document.createElement('div');
-        day.className = `w-10 h-10 rounded ${colors[intensity]} flex items-center justify-center text-xs font-medium ${intensity > 0 ? 'text-rosookh-ink' : 'text-rosookh-textMuted'}`;
-        day.title = date.toLocaleDateString('ar-SA');
-        day.textContent = intensity > 0 ? '✓' : '';
-        heatmap.appendChild(day);
-    }
-});
-</script>
-@endpush
 
 </x-layouts.adult>

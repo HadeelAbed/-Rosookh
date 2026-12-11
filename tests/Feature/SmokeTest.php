@@ -155,24 +155,23 @@ class SmokeTest extends TestCase
     }
 
     /** @test */
-    public function the_security_policy_allows_webassembly_for_the_tasmee_engine(): void
+    public function the_security_policy_is_sent_with_the_login_page(): void
     {
-        $policy = $this->get(route('login'))->assertOk()->headers->get('Content-Security-Policy');
+        // لم تعد السياسة تسمح بـwasm بعد إزالة محرك Tilawa
+        $policy = (string) $this->get(route('login'))->assertOk()->headers->get('Content-Security-Policy');
 
-        $this->assertStringContainsString("'wasm-unsafe-eval'", (string) $policy);
-        $this->assertStringContainsString("'wasm-unsafe-eval' blob:", (string) $policy);
-        $this->assertStringContainsString("worker-src 'self' blob:", (string) $policy);
+        $this->assertStringContainsString("default-src 'self'", $policy);
+        $this->assertStringContainsString("frame-ancestors 'none'", $policy);
+        $this->assertStringContainsString("object-src 'none'", $policy);
     }
 
     /** @test */
-    public function the_recite_page_offers_the_on_device_engine(): void
+    public function the_recite_page_opens(): void
     {
+        // مكتبة Tilawa أُزيلت من المشروع، فلم يعد للصفحة أن تذكرها
         $this->actingAs($this->adult)
             ->get(route('adult.recite.show', ['session' => 's1']))
-            ->assertOk()
-            ->assertSee('tilawa-pilot', false)
-            ->assertSee('data-tilawa-start', false)
-            ->assertSee('Tilawa — CC BY 4.0', false);
+            ->assertOk();
     }
 
     /** @test */

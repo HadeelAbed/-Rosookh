@@ -40,7 +40,7 @@
                 <div class="flex items-center gap-3 shrink-0">
                     {{-- قائمة الهامبرجر للجوال (تظهر فقط حين تختفي قائمة سطح المكتب) --}}
                     <details class="relative md:hidden">
-                        <summary class="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-xl border border-rosookh-border bg-white text-rosookh-primary" aria-label="فتح القائمة">
+                        <summary class="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-rosookh-border bg-white text-rosookh-primary" aria-label="فتح القائمة">
                             <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                         </summary>
                         <nav class="absolute left-1/2 z-50 mt-2 w-52 -translate-x-1/2 rounded-2xl border border-rosookh-border bg-rosookh-surface p-1.5 shadow-elevation-2" aria-label="التنقل على الجوال">

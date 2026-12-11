@@ -117,7 +117,7 @@
                         <x-quran.tafsir :entry="$ayah->tafsirFor('adult')" />
 
                         <!-- Actions -->
-                        <div class="grid grid-cols-3 gap-3 pt-4 border-t border-rosookh-border/50">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-rosookh-border/50">
                             <button class="ayah-status-btn btn-secondary text-sm py-2"
                                     data-status="memorized"
                                     data-ayah-index="{{ $index }}">
