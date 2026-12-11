@@ -14,8 +14,10 @@ class RecordingSheetController extends Controller
     /**
      * ورقة تسجيل أصوات الحكايات: نص كل مشهد واسم الملف المطلوب.
      */
-    public function index()
+    public function index(Request $request)
     {
+        // الرفع للإدارة فقط؛ ولي الأمر يرى الورقة ليقرأ أو يسمع، بلا استبدال
+        $isAdmin = (bool) $request->user()?->hasRole('admin');
         $items = Surah::whereHas('story')
             ->with('story')
             ->orderBy('number')
@@ -44,6 +46,8 @@ class RecordingSheetController extends Controller
             'items' => $items,
             'totalScenes' => $items->sum('total'),
             'totalRecorded' => $items->sum('recorded'),
+            'canUpload' => $isAdmin,
+            'layout' => $isAdmin ? 'layouts.admin' : 'layouts.parent',
         ]);
     }
 
@@ -52,6 +56,9 @@ class RecordingSheetController extends Controller
      */
     public function upload(Request $request, Surah $surah, int $scene)
     {
+        // حماية مزدوجة: المسار محصور بالإدارة، ونفحص هنا أيضاً
+        abort_unless($request->user()?->hasRole('admin'), 403);
+
         $story = SurahStory::where('surah_id', $surah->id)->firstOrFail();
         $count = count($story->scenes());
 

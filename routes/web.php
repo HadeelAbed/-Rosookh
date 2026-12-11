@@ -373,6 +373,7 @@ Route::middleware(['auth', 'verified', 'role:adult|admin'])->prefix('dashboard')
         'ayahs' => $surah->ayahs()->with('tafsirs')->orderBy('number_in_surah')->get(),
         'recitations' => Recitation::active()->get(),
         'surahs' => Surah::orderBy('number')->get(),
+        'nextSurah' => Surah::where('number', '>', $surah->number)->orderBy('number')->first(),
         'savedAyahIds' => SavedAyah::where('user_id', auth()->id())->pluck('ayah_id')->all(),
     ]))->name('library.surah');
     Route::get('family', [FamilyController::class, 'index'])->name('family.index');
@@ -459,10 +460,8 @@ Route::middleware(['auth', 'role:child'])->prefix('kids')->name('child.')->group
 
 Route::middleware(['auth', 'verified', 'role:parent'])->prefix('parent')->name('parent.')->group(function () {
     Route::get('/', [ParentDashboardController::class, 'index'])->name('dashboard');
+    // ورقة التسجيل للعرض فقط: الرفع محصور بالإدارة (انظر مجموعة admin)
     Route::get('recording-sheet', [RecordingSheetController::class, 'index'])->name('recording-sheet');
-    Route::post('recording-sheet/{surah:number}/{scene}', [RecordingSheetController::class, 'upload'])
-        ->whereNumber('scene')
-        ->name('recording-sheet.upload');
     Route::get('child/{child}', function (User $child) {
         abort_unless(ParentChild::where('parent_id', auth()->id())
             ->where('child_id', $child->id)
@@ -587,6 +586,12 @@ Route::middleware(['auth', 'role:admin', 'admin.2fa'])->prefix('admin')->name('a
     Route::post('system/update', [SystemController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('system.update');
+    // أصوات الحكايات: الرفع للإدارة فقط، حتى لا يستبدل ولي أمر صوتاً يسمعه كل الأطفال
+    Route::get('recording-sheet', [RecordingSheetController::class, 'index'])->name('recording-sheet');
+    Route::post('recording-sheet/{surah:number}/{scene}', [RecordingSheetController::class, 'upload'])
+        ->whereNumber('scene')
+        ->name('recording-sheet.upload');
+
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/students', [ReportController::class, 'students'])->name('reports.students');
     Route::get('reports/export', [ReportController::class, 'export'])->name('reports.export');

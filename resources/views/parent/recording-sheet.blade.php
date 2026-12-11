@@ -1,12 +1,18 @@
-<x-layouts.parent title="ورقة التسجيل">
+<x-dynamic-component :component="$layout ?? 'layouts.parent'" title="ورقة التسجيل">
     <div class="mx-auto max-w-4xl space-y-5" data-recording-sheet>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <span class="eyebrow">أصوات الحكايات</span>
                 <h1 class="page-title mt-2">ورقة التسجيل</h1>
-                <p class="lede mt-2 text-sm">كل مشهد = ملف واحد. سجّليه وسمّيه كما هو مكتوب، وبعدها يشتغل تلقائياً في صفحة الحكاية.</p>
+                @if ($canUpload)
+                    <p class="lede mt-2 text-sm">كل مشهد = ملف واحد. سجّليه وسمّيه كما هو مكتوب، وبعدها يشتغل تلقائياً في صفحة الحكاية.</p>
+                @else
+                    <p class="lede mt-2 text-sm">هنا نصوص المشاهد وأسماؤها. أصوات الحكايات تُدار من الإدارة، فلا يمكن تغييرها من حساب ولي الأمر.</p>
+                @endif
             </div>
-            <a href="{{ route('parent.dashboard') }}" class="btn btn-secondary">لوحة الأبناء</a>
+            <a href="{{ $canUpload ? route('admin.dashboard') : route('parent.dashboard') }}" class="btn btn-secondary">
+                {{ $canUpload ? 'لوحة التحكم' : 'لوحة الأبناء' }}
+            </a>
         </div>
 
         <div class="card p-5">
@@ -75,7 +81,8 @@
                                             @endif
                                         </div>
 
-                                        <form method="POST" action="{{ route('parent.recording-sheet.upload', ['surah' => $item['surah']->number, 'scene' => $loop->iteration]) }}"
+                                        @if ($canUpload)
+                                        <form method="POST" action="{{ route('admin.recording-sheet.upload', ['surah' => $item['surah']->number, 'scene' => $loop->iteration]) }}"
                                               enctype="multipart/form-data" class="mt-3" data-upload-form>
                                             @csrf
                                             <label class="inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-rosookh-primary/30 bg-rosookh-bgDeep/40 px-3 py-2 text-xs font-semibold text-rosookh-primary cursor-pointer hover:bg-rosookh-bgDeep transition">
@@ -85,6 +92,7 @@
                                             </label>
                                             <p class="mt-1 text-[0.65rem] text-rosookh-textMuted" data-file-hint>اختيار الملف يبدأ الرفع مباشرة — mp3 أو wav أو m4a، حتى 20 ميجا.</p>
                                         </form>
+                                        @endif
                                     </div>
                                 </div>
                             </li>
@@ -141,4 +149,4 @@
             }
         </script>
     @endpush
-</x-layouts.parent>
+</x-dynamic-component>
