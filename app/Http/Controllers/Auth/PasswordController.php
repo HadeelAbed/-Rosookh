@@ -40,9 +40,13 @@ class PasswordController extends Controller
         // إبطال "تذكرني" على الأجهزة الأخرى
         $user->forceFill(['remember_token' => Str::random(60)])->save();
 
-        // إنهاء جلسات الأجهزة الأخرى (عند استخدام جلسات قاعدة البيانات في الإنتاج)
-        if (config('session.driver') === 'database') {
-            DB::table('sessions')
+        // إنهاء جلسات الأجهزة الأخرى (عند استخدام جلسات قاعدة البيانات في الإنتاج).
+        // تحذير: جدول المشروع باسم «sessions» هو جدول جلسات الحفظ والتسميع،
+        // لا جدول جلسات الدخول. لا نحذف منه أبداً، وإلا مسحنا سجل التقدم كله.
+        $sessionTable = (string) config('session.table', 'sessions');
+
+        if (config('session.driver') === 'database' && $sessionTable !== 'sessions') {
+            DB::table($sessionTable)
                 ->where('user_id', $user->id)
                 ->where('id', '!=', $request->session()->getId())
                 ->delete();
