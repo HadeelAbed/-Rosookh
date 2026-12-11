@@ -27,6 +27,7 @@
         meter: null,
         timer: null,
         pending: '',
+        flushTimer: null,
         opts: null,
         run: 0,
         uploads: Promise.resolve(),
@@ -113,7 +114,23 @@
         }
     }
 
+    // آخر كلمة محفوظة تنتظر المقطع التالي. لو سكت القارئ ما تصل أبداً،
+    // فنرسلها بعد هدوء قصير حتى تكتمل الآية.
+    function flushPending() {
+        window.clearTimeout(state.flushTimer);
+        state.flushTimer = null;
+
+        if (!state.pending) return;
+
+        var word = state.pending;
+        state.pending = '';
+        emit('onText', word);
+    }
+
     function stop() {
+        // قبل الإغلاق: لا نضيّع آخر كلمة
+        if (state.active) flushPending();
+
         state.active = false;
         state.run += 1;
         state.pending = '';
@@ -236,6 +253,10 @@
         state.pending = last;
 
         if (joined.trim()) emit('onText', joined.trim());
+
+        // لو لم يصل مقطع جديد خلال ١٫٥ ثانية، الكلمة الأخيرة تصل الآن
+        window.clearTimeout(state.flushTimer);
+        state.flushTimer = window.setTimeout(flushPending, 1500);
     }
 
     // الصوت يُرسل ثنائياً كما هو (application/octet-stream) بلا base64: أسرع على الجوال

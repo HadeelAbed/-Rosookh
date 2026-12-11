@@ -36,6 +36,7 @@ if (root) {
         attempts: 0,
         mistakes: {},
         lastHeardAt: 0,
+        heardAny: false,
         lastLiveWriteAt: 0,
         advanceTimer: null,
         token: 0,
@@ -401,6 +402,7 @@ if (root) {
             if (state.recognition !== engine) return;
 
             state.lastHeardAt = Date.now();
+            state.heardAny = true;
             state.noSpeech = 0;
             liveWrap?.classList.remove('hidden');
 
@@ -514,6 +516,9 @@ if (root) {
     function serverText(text) {
         if (!state.running) return;
 
+        state.heardAny = true;
+        state.lastHeardAt = Date.now();
+
         const words = normalizeArabic(text).split(' ').filter(Boolean);
 
         if (!words.length) return;
@@ -578,16 +583,23 @@ firstChunkSeconds: 1.2,
     window.setInterval(() => {
         if (!state.running || !state.recognition) return;
 
-        if (Date.now() - state.lastHeardAt < 5000) return;
+        // صمت طبيعي أثناء التلاوة ليس عطلاً: لا ننتقل للبديل إلا إذا لم تصل كلمة واحدة أبداً
+        if (Date.now() - state.lastHeardAt < 8000) return;
 
-        // خدمة المتصفح ما رجعت كلمة: نتحوّل إلى خدمة رسوخ البديلة بدل الدوران بلا نتيجة
-        if (startServerFallback()) return;
+        // خدمة المتصفح ما رجعت أي كلمة منذ الضغط: نتحوّل إلى خدمة رسوخ البديلة
+        if (!state.heardAny && startServerFallback()) return;
 
+        // سمعنا كلمات سابقاً: الجلسة فقط طوّلت، نعيد تشغيلها بلا تشخيص عطل
         state.silentRestarts++;
 
         if (state.silentRestarts >= 2) {
             stop(false);
-            say('المايك شغّال لكن ما وصلنا أي كلام — تأكد أن المتصفح يسمح بالمايك، أو افتح الموقع في كروم محدّث، ثم اضغط «ابدأ التسميع».');
+
+            if (state.heardAny) {
+                say('سمعناك، وبعدها توقف الالتقاط — اضغط المايك مرة أخرى وتابع من حيث وصلت.');
+            } else {
+                say('المايك شغّال لكن ما وصلنا أي كلام — تأكد أن المتصفح يسمح بالمايك، أو افتح الموقع في كروم محدّث، ثم اضغط «ابدأ التسميع».');
+            }
 
             return;
         }
@@ -689,6 +701,7 @@ firstChunkSeconds: 1.2,
         state.restartFailures = 0;
         state.silentRestarts = 0;
         state.attempts = 0;
+        state.heardAny = false;
         state.lastHeardAt = Date.now();
         state.lastLiveWriteAt = 0;
 

@@ -70,7 +70,7 @@ class RecordingSheetTest extends TestCase
     }
 
     /** @test */
-    public function a_parent_can_upload_a_scene_recording_from_the_sheet(): void
+    public function an_admin_can_upload_a_scene_recording_from_the_sheet(): void
     {
         $this->seed(SurahSeeder::class);
 
@@ -88,8 +88,18 @@ class RecordingSheetTest extends TestCase
         File::delete($target);
 
         try {
-            $this->actingAs($this->parent())
-                ->post(route('parent.recording-sheet.upload', ['surah' => 111, 'scene' => 2]), [
+            $this->seed(RolePermissionSeeder::class);
+
+            // حساب إداري بمصادقة ثنائية بالبريد، وإلا يُوجّه إلى صفحة الأمان
+            $admin = User::factory()->create([
+                'type' => 'admin',
+                'email_verified_at' => now(),
+                'two_factor_method' => 'email',
+            ]);
+            $admin->assignRole('admin');
+
+            $this->actingAs($admin)
+                ->post(route('admin.recording-sheet.upload', ['surah' => 111, 'scene' => 2]), [
                     'audio' => UploadedFile::fake()->create('111-2.wav', 200, 'audio/wav'),
                 ])
                 ->assertRedirect()
@@ -110,7 +120,20 @@ class RecordingSheetTest extends TestCase
         $child->assignRole('child');
 
         $this->actingAs($child)
-            ->post(route('parent.recording-sheet.upload', ['surah' => 105, 'scene' => 1]), [
+            ->post(route('admin.recording-sheet.upload', ['surah' => 105, 'scene' => 1]), [
+                'audio' => UploadedFile::fake()->create('x.wav', 100, 'audio/wav'),
+            ])
+            ->assertForbidden();
+    }
+
+    /** @test */
+    public function a_parent_cannot_upload_a_scene_recording(): void
+    {
+        $this->seed([RolePermissionSeeder::class, SurahSeeder::class]);
+
+        // الرفع انتقل إلى الإدارة، فلا يغيّر ولي أمر صوتاً يسمعه كل الأطفال
+        $this->actingAs($this->parent())
+            ->post(route('admin.recording-sheet.upload', ['surah' => 105, 'scene' => 1]), [
                 'audio' => UploadedFile::fake()->create('x.wav', 100, 'audio/wav'),
             ])
             ->assertForbidden();
