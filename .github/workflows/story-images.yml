@@ -6,7 +6,9 @@ name: Story images daily
 on:
   schedule:
     # 12:00 UTC = 15:00 بتوقيت الأردن، بعد تجدد الحصة المجانية
+    # محاولتان في اليوم: الجدولة قد تتأخر أو تسبق تجدد الحصة
     - cron: '0 12 * * *'
+    - cron: '0 16 * * *'
   workflow_dispatch: {}
 
 permissions:
