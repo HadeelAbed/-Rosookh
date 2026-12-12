@@ -46,7 +46,7 @@ class DashboardController extends Controller
 
         // استماع/قراءة سُجّلت اليوم (حتى لو لم يُكمل المهمة)
         $activitySessions = $user->sessions()
-            ->whereDate('started_at', today())
+            ->whereBetween('started_at', [today()->startOfDay(), today()->endOfDay()])
             ->whereIn('type', ['listen', 'memorize'])
             ->completed()
             ->latest('started_at')
@@ -79,7 +79,7 @@ class DashboardController extends Controller
 
         // Today's progress
         $todaySessions = $user->sessions()
-            ->whereDate('started_at', today())
+            ->whereBetween('started_at', [today()->startOfDay(), today()->endOfDay()])
             ->completed()
             ->get();
 

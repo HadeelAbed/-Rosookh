@@ -9,13 +9,18 @@ use App\Models\Recitation;
 use App\Models\Surah;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class QuranController extends Controller
 {
     public function surahs(): JsonResponse
     {
-        $surahs = Surah::orderBy('number')
-            ->get(['id', 'number', 'name_ar', 'name_en', 'name_transliteration', 'ayah_count', 'page_start', 'page_end', 'juz_start', 'juz_end', 'revelation_type']);
+        // قائمة السور ثابتة — تُخزَّن يوماً كاملاً بدل قراءة الجدول في كل طلب
+        $surahs = Cache::remember('quran:surahs', now()->addDay(), function () {
+            return Surah::orderBy('number')
+                ->get(['id', 'number', 'name_ar', 'name_en', 'name_transliteration', 'ayah_count', 'page_start', 'page_end', 'juz_start', 'juz_end', 'revelation_type'])
+                ->toArray();
+        });
 
         return response()->json($surahs);
     }
@@ -23,11 +28,15 @@ class QuranController extends Controller
     public function surah(Surah $surah): JsonResponse
     {
         $script = request('script', 'uthmani');
+        $cacheKey = "quran:surah:{$surah->id}:{$script}";
 
-        $ayahs = $surah->ayahs()
-            ->orderBy('number_in_surah')
-            ->get()
-            ->map(function ($ayah) use ($script) {
+        // نص السورة ومسارات الصوت لا تتغيّر — تخزين يوم يمنع N+1 على كل طلب
+        $payload = Cache::remember($cacheKey, now()->addDay(), function () use ($surah, $script) {
+            $ayahs = $surah->ayahs()
+                ->with('audioFiles.recitation')
+                ->orderBy('number_in_surah')
+                ->get()
+                ->map(function ($ayah) use ($script) {
                 return [
                     'id' => $ayah->id,
                     'number_in_surah' => $ayah->number_in_surah,
@@ -46,12 +55,15 @@ class QuranController extends Controller
                         ]];
                     }),
                 ];
-            });
+            })->all();
 
-        return response()->json([
-            'surah' => $surah,
-            'ayahs' => $ayahs,
-        ]);
+            return [
+                'surah' => $surah->toArray(),
+                'ayahs' => $ayahs,
+            ];
+        });
+
+        return response()->json($payload)->header('Cache-Control', 'public, max-age=3600');
     }
 
     public function surahAudio(Surah $surah): JsonResponse
@@ -109,20 +121,30 @@ class QuranController extends Controller
             return response()->json(['error' => 'Recitation not found'], 404);
         }
 
-        $audioFile = $ayah->audioFiles()
-            ->where('recitation_id', $recitation->id)
-            ->first();
+        $cacheKey = "quran:audio:{$ayah->id}:{$recitation->id}";
 
-        if (! $audioFile) {
+        $payload = Cache::remember($cacheKey, now()->addDay(), function () use ($ayah, $recitation) {
+            $audioFile = $ayah->audioFiles()
+                ->where('recitation_id', $recitation->id)
+                ->first();
+
+            if (! $audioFile) {
+                return null;
+            }
+
+            return [
+                'url' => $audioFile->file_path,
+                'duration_ms' => $audioFile->duration_ms,
+                'quality' => $audioFile->quality,
+                'recitation' => $recitation->only(['slug', 'name_ar', 'style']),
+            ];
+        });
+
+        if (! $payload) {
             return response()->json(['error' => 'Audio file not found'], 404);
         }
 
-        return response()->json([
-            'url' => $audioFile->file_path,
-            'duration_ms' => $audioFile->duration_ms,
-            'quality' => $audioFile->quality,
-            'recitation' => $recitation->only(['slug', 'name_ar', 'style']),
-        ]);
+        return response()->json($payload)->header('Cache-Control', 'public, max-age=3600');
     }
 
     public function juz($juzNumber): JsonResponse

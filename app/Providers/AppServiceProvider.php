@@ -14,7 +14,23 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->applyTimezone();
         $this->definePasswordPolicy();
+    }
+
+    /**
+     * التطبيق كان يعمل على UTC لأن config/app.php لم يكن موجوداً،
+     * فكان «اليوم» يبدأ في الرياض متأخراً ٣ ساعات.
+     */
+    private function applyTimezone(): void
+    {
+        $timezone = config('app.timezone');
+
+        if (! is_string($timezone) || ! in_array($timezone, timezone_identifiers_list(), true)) {
+            return;
+        }
+
+        date_default_timezone_set($timezone);
     }
 
     /**

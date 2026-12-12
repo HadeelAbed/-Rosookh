@@ -20,9 +20,9 @@ class DashboardController extends Controller
             ->with('items')
             ->first();
 
-        // Today's progress
+        // Today's progress — نطاق زمني يستخدم فهرس started_at، بخلاف whereDate
         $todaySessions = $user->sessions()
-            ->whereDate('started_at', today())
+            ->whereBetween('started_at', [today()->startOfDay(), today()->endOfDay()])
             ->completed()
             ->get();
 

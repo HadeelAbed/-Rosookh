@@ -21,10 +21,11 @@ class ReviewController extends Controller
             ->where('status', 'due')
             ->with('ayah.surah');
 
+        // نطاق على العمود مباشرة يستخدم الفهرس، بخلاف whereDate
         if ($filter === 'overdue') {
-            $query->whereDate('due_date', '<', today());
+            $query->where('due_date', '<', today()->startOfDay());
         } elseif ($filter === 'due') {
-            $query->whereDate('due_date', '<=', today());
+            $query->where('due_date', '<=', today()->endOfDay());
         }
 
         $reviews = $query->orderBy('due_date')
@@ -79,33 +80,29 @@ class ReviewController extends Controller
     {
         $userId = Auth::id();
 
-        $total = ReviewQueue::where('user_id', $userId)->count();
-        $due = ReviewQueue::where('user_id', $userId)
-            ->where('status', 'due')
-            ->whereDate('due_date', '<=', today())
-            ->count();
-        $overdue = ReviewQueue::where('user_id', $userId)
-            ->where('status', 'due')
-            ->whereDate('due_date', '<', today())
-            ->count();
-        $completed = ReviewQueue::where('user_id', $userId)
-            ->where('status', 'completed')
-            ->count();
+        // كل العدّادات في استعلام واحد بدل خمسة
+        $dayStart = today()->startOfDay();
+        $dayEnd = today()->endOfDay();
+
+        $row = ReviewQueue::where('user_id', $userId)
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw("SUM(CASE WHEN status = 'due' AND due_date <= ? THEN 1 ELSE 0 END) as due_count", [$dayEnd])
+            ->selectRaw("SUM(CASE WHEN status = 'due' AND due_date < ? THEN 1 ELSE 0 END) as overdue_count", [$dayStart])
+            ->selectRaw("SUM(CASE WHEN status = 'due' AND due_date >= ? AND due_date <= ? THEN 1 ELSE 0 END) as due_today", [$dayStart, $dayEnd])
+            ->selectRaw("SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_count")
+            ->first();
 
         $avgEase = ReviewQueue::where('user_id', $userId)
             ->where('repetitions', '>', 0)
             ->avg('ease_factor');
 
         return response()->json([
-            'total' => $total,
-            'due' => $due,
-            'overdue' => $overdue,
-            'completed' => $completed,
+            'total' => (int) $row->total,
+            'due' => (int) $row->due_count,
+            'overdue' => (int) $row->overdue_count,
+            'completed' => (int) $row->completed_count,
             'average_ease_factor' => round($avgEase ?? 2.5, 1),
-            'due_today' => ReviewQueue::where('user_id', $userId)
-                ->where('status', 'due')
-                ->whereDate('due_date', today())
-                ->count(),
+            'due_today' => (int) $row->due_today,
         ]);
     }
 }

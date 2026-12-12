@@ -60,23 +60,23 @@ class ReviewQueue extends Model
     }
 
     // Scopes
-    // whereDate بدل مقارنة نصية: عمود date قد يُخزَّن مع وقت في بعض قواعد البيانات،
-    // والمقارنة النصية وقتها تُسقط مراجعات اليوم نفسه.
+    // نطاق على العمود مباشرة: يستخدم فهرس due_date، ويشمل مراجعات اليوم
+    // حتى لو خُزّن معها وقت في بعض قواعد البيانات.
     public function scopeDue($query)
     {
-        return $query->whereDate('due_date', '<=', today())
+        return $query->where('due_date', '<=', today()->endOfDay())
             ->where('status', 'due');
     }
 
     public function scopeOverdue($query)
     {
-        return $query->whereDate('due_date', '<', today())
+        return $query->where('due_date', '<', today()->startOfDay())
             ->where('status', 'due');
     }
 
     public function scopeDueToday($query)
     {
-        return $query->whereDate('due_date', today())
+        return $query->whereBetween('due_date', [today()->startOfDay(), today()->endOfDay()])
             ->where('status', 'due');
     }
 

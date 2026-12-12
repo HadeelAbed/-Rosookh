@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             let audioUrl = null;
             if (ayahId) {
-                audioUrl = data?.file_path;
+                audioUrl = data?.url;
             } else {
                 const recitations = data;
                 audioUrl = recitations[reciter]?.[0]?.url || Object.values(recitations)[0]?.[0]?.url;
