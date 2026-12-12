@@ -446,7 +446,8 @@ class TaskTest extends TestCase
     /** @test */
     public function parent_can_update_child_login_credentials(): void
     {
-        $this->actingAs($this->parent)
+        $this->withSession(['auth.password_confirmed_at' => time()])
+            ->actingAs($this->parent)
             ->post(route('parent.child.credentials', $this->child), [
                 'email' => 'hero@rosookh.test',
                 'password' => 'secret123',

@@ -74,7 +74,11 @@ class RecordingSheetTest extends TestCase
     {
         $this->seed(SurahSeeder::class);
 
-        // سورة بلا سرد صوتي في المشروع، حتى لا يمسح الاختبار تسجيلاً حقيقياً
+        // مسار عام مؤقت: الرفع يحذف نسخ المشهد كلها، فلا نلمس أصولاً حقيقية
+        $tmp = sys_get_temp_dir().'/rosookh-test-'.uniqid();
+        File::ensureDirectoryExists($tmp.'/audio/stories');
+        $this->app->usePublicPath($tmp);
+
         $surah = Surah::where('number', 111)->firstOrFail();
 
         SurahStory::create([
@@ -85,7 +89,6 @@ class RecordingSheetTest extends TestCase
 
         $target = public_path('audio/stories/111-2.wav');
         File::ensureDirectoryExists(dirname($target));
-        File::delete($target);
 
         try {
             $this->seed(RolePermissionSeeder::class);
@@ -107,7 +110,7 @@ class RecordingSheetTest extends TestCase
 
             $this->assertFileExists($target);
         } finally {
-            File::delete($target);
+            File::deleteDirectory($tmp);
         }
     }
 

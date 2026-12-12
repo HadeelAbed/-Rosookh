@@ -9,7 +9,10 @@ use App\Models\User;
 use App\Services\ChildAccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ChildController extends Controller
@@ -48,16 +51,24 @@ class ChildController extends Controller
 
         $child = User::where('email', $data['email'])->first();
 
-        if (! $child || ! $child->hasRole('child')) {
-            return back()->withInput()->with('error', 'لا يوجد حساب طفل مسجّل بهذا البريد الإلكتروني.');
+        // حدّ للمحاولات حسب بريد الطفل: لا تخمين لكلمة السر بلا نهاية
+        $key = 'link-child:'.Str::lower($data['email']);
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return back()->withInput()->with('error', 'محاولات كثيرة. حاول بعد ساعة.');
         }
+
+        // رسالة واحدة للبريد المجهول وللرقم الخاطئ: لا نكشف حسابات الأطفال
+        if (! $child || ! $child->hasRole('child') || ! Hash::check($data['child_password'], $child->password)) {
+            RateLimiter::hit($key, 3600);
+
+            return back()->withInput()->with('error', 'البريد أو كلمة السر غير صحيحة.');
+        }
+
+        RateLimiter::clear($key);
 
         if ($child->id === $parent->id) {
             return back()->withInput()->with('error', 'لا يمكن ربط حسابك بحسابك نفسه.');
-        }
-
-        if (! Hash::check($data['child_password'], $child->password)) {
-            return back()->withInput()->with('error', 'كلمة سر الطفل غير صحيحة. أدخل كلمة السر التي أنشأت بها حسابه.');
         }
 
         $link = ParentChild::where('parent_id', $parent->id)
@@ -164,16 +175,30 @@ class ChildController extends Controller
 
         if (! empty($data['password'])) {
             $child->password = Hash::make($data['password']);
+            $child->setRememberToken(Str::random(60));
         }
 
         $child->save();
+
+        // تغيير كلمة السر ينهي جلسات الطفل المفتوحة
+        if (! empty($data['password'])) {
+            DB::table(config('session.table'))->where('user_id', $child->id)->delete();
+        }
 
         return back()->with('success', 'تم تحديث بيانات دخول '.($child->childProfile?->nickname ?? $child->name).'.');
     }
 
     public function approve(User $child)
     {
-        $this->updateStatus($child, 'active');
+        // الموافقة على طلب معلّق فقط: رابط ملغي لا يُنعش بلا كلمة سر
+        $link = ParentChild::where('parent_id', Auth::id())
+            ->where('child_id', $child->id)
+            ->where('status', 'pending')
+            ->first();
+
+        abort_if($link === null, 403);
+
+        $link->update(['status' => 'active', 'approved_at' => now(), 'revoked_at' => null]);
 
         return back()->with('success', 'تم قبول طلب الربط.');
     }

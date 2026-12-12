@@ -21,7 +21,7 @@ FTP_HOST="${FTP_HOST:-ftpupload.net}"
 FTP_PORT="${FTP_PORT:-21}"
 FTP_USER="${FTP_USER:-b5_43618615}"
 FTP_ROOT="${FTP_ROOT:-htdocs}"
-SITE_URL="${SITE_URL:-http://rosookh.byethost5.com}"
+SITE_URL="${SITE_URL:-https://rosookh.byethost5.com}"
 CHUNK="${CHUNK:-400}"
 
 die() { echo "✗ $*" >&2; exit 1; }
@@ -36,7 +36,7 @@ PASS="$("$PHP" -r '$p=trim(file_get_contents($argv[1])); if($p===""||str_starts_
 {
   printf 'user = "%s:%s"\n' "$FTP_USER" "$PASS"
   printf 'ftp-port = "%s"\n' "$FTP_PORT"
-  printf 'ftp-pasv\ndisable-epsv\n'
+  printf 'ssl-reqd\nftp-pasv\ndisable-epsv\n'
   printf 'connect-timeout = 30\nmax-time = 7200\n'
   printf 'silent\nshow-error\nfail\n'
 } > "$CURLRC"
@@ -44,7 +44,7 @@ chmod 600 "$CURLRC" 2>/dev/null || true
 unset PASS
 
 ftp_put() { # $1=local file  $2=remote path relative to FTP_ROOT
-  curl -K "$CURLRC" --ftp-create-dirs -T "$1" "ftp://$FTP_HOST/$FTP_ROOT/$2"
+  curl -K "$CURLRC" --ftp-create-dirs -T "$1" "ftp://$FTP_HOST/$FTP_ROOT/$2" || return 1
 }
 
 ftp_cmd() { # $1=FTP command (e.g. "DELE /htdocs/rosookh.zip")

@@ -142,6 +142,9 @@
             </div>
         </div>
 
+        <!-- فشل الحفظ: يظهر إن لم تُحفظ الجلسة كاملة -->
+        <div id="session-save-error" class="hidden card p-4 mb-4 border border-red-300 bg-red-50 text-red-700 text-sm" role="alert"></div>
+
         <!-- Session Complete -->
         <div id="session-complete" class="hidden card p-8 text-center">
             <svg class="w-20 h-20 mx-auto text-rosookh-leaf mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -230,21 +233,29 @@ document.addEventListener('DOMContentLoaded', () => {
         return sessionPromise;
     }
 
-    async function saveAyahStatus(index, status) {
-        const id = await ensureSession();
-        if (!id) return;
-        const ayahId = slides[index]?.dataset.ayahId;
-        if (!ayahId) return;
+    // وعود حفظ الحالات: الإنهاء ينتظرها كلها، فلا تُقفل الجلسة قبل وصول الآيات
+    const pendingSaves = [];
 
-        try {
-            await fetch('/api/memorize/ayah-status', {
+    function saveAyahStatus(index, status) {
+        const promise = (async () => {
+            const id = await ensureSession();
+            if (!id) throw new Error('no session');
+            const ayahId = slides[index]?.dataset.ayahId;
+            if (!ayahId) return;
+
+            const res = await fetch('/api/memorize/ayah-status', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
                 body: JSON.stringify({ session_id: id, ayah_id: ayahId, status, is_perfect: status === 'memorized' })
             });
-        } catch (err) {
-            console.error('Status save error:', err);
-        }
+
+            if (!res.ok) throw new Error('status save failed');
+        })();
+
+        pendingSaves.push(promise);
+        promise.catch(err => console.error('Status save error:', err));
+
+        return promise;
     }
 
     async function finishSession() {
@@ -262,20 +273,41 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('session-memorized-count').textContent = memorized;
         document.getElementById('session-review-count').textContent = needsReview;
 
+        // انتظر كل حفظات الحالات قبل إقفال الجلسة
+        const results = await Promise.allSettled(pendingSaves);
+        const saveFailed = results.some(r => r.status === 'rejected');
+
+        let completeFailed = false;
         const id = await ensureSession();
+
         if (id) {
             try {
-                await fetch('/api/memorize/complete', {
+                const res = await fetch('/api/memorize/complete', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
                     // العدّادات تُحسب في الخادم من سجل الآيات، فلا نرسلها من هنا
                     body: JSON.stringify({ session_id: id })
                 });
+                completeFailed = !res.ok;
             } catch (err) {
                 console.error('Session complete error:', err);
+                completeFailed = true;
             }
+        } else {
+            completeFailed = true;
         }
 
+        if (saveFailed || completeFailed) {
+            sessionFinished = false;
+            const box = document.getElementById('session-save-error');
+            box.textContent = 'ما انحفظت الجلسة كاملة. تأكد من الاتصال، ثم اضغط «إنهاء الجلسة» مرة ثانية.';
+            box.classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            return;
+        }
+
+        document.getElementById('session-save-error').classList.add('hidden');
         sessionComplete.classList.remove('hidden');
         document.getElementById('ayahs-container').classList.add('hidden');
         document.getElementById('finish-session').classList.add('hidden');

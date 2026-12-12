@@ -55,7 +55,7 @@ function request(string $url, array &$cookies, ?array $post = null): array
             'follow_location' => 0,
             'content' => $body,
         ],
-        'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+        'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
     ]);
 
     $content = @file_get_contents($url, false, $context);

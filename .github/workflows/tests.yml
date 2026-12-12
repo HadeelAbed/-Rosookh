@@ -20,6 +20,9 @@ jobs:
           extensions: mbstring, intl, pdo_sqlite, sqlite3, bcmath, zip
           coverage: none
 
+      - name: Prepare writable folders
+        run: mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
+
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 

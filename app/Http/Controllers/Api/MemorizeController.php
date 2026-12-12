@@ -34,10 +34,9 @@ class MemorizeController extends Controller
             'type' => 'memorize',
             'status' => 'in_progress',
             'started_at' => now(),
+            // المهمة تُثبّت هنا، فلا ترتبط الجلسة بأول عنصر in_progress لاحقاً
+            'metadata' => ['plan_item_id' => $planItem->id],
         ]);
-
-        // Mark plan item as in progress
-        $planItem->update(['status' => 'in_progress']);
 
         return response()->json([
             'session' => $session,
@@ -66,6 +65,11 @@ class MemorizeController extends Controller
 
         if ($item && ! $this->ayahBelongsToItem((int) $request->ayah_id, $item)) {
             return response()->json(['error' => 'Ayah is outside this plan item'], 422);
+        }
+
+        // العنصر يصير جارياً مع أول آية تُوسم، لا بمجرد فتح الصفحة
+        if ($item && $item->status === 'pending') {
+            $item->markInProgress();
         }
 
         $sessionAyah = SessionAyah::updateOrCreate(
@@ -174,7 +178,7 @@ class MemorizeController extends Controller
     }
 
     /**
-     * المهمة التي فُتحت لها الجلسة: الجارية، وإلا التالية في الخطة.
+     * المهمة التي فُتحت لها الجلسة: المثبّتة في metadata، وإلا الجارية، وإلا التالية.
      */
     private function sessionPlanItem(Session $session): ?PlanItem
     {
@@ -182,6 +186,16 @@ class MemorizeController extends Controller
 
         if (! $plan) {
             return null;
+        }
+
+        $fixedId = $session->metadata['plan_item_id'] ?? null;
+
+        if ($fixedId) {
+            $item = $plan->items()->whereKey($fixedId)->first();
+
+            if ($item) {
+                return $item;
+            }
         }
 
         return $plan->items()->where('status', 'in_progress')->first() ?? $plan->getNextItem();

@@ -352,7 +352,8 @@ class SmokeTest extends TestCase
     /** @test */
     public function child_credentials_cannot_take_an_existing_parent_email(): void
     {
-        $this->actingAs($this->parent)
+        $this->withSession(['auth.password_confirmed_at' => time()])
+            ->actingAs($this->parent)
             ->post(route('parent.child.credentials', $this->child), [
                 'email' => $this->adult->email,
                 'password' => 'secret123',

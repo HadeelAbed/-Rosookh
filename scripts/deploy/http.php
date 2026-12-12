@@ -33,7 +33,7 @@ function fetch(string $url, array $cookies = []): array
             'timeout' => 300,
             'follow_location' => 0,
         ],
-        'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+        'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
     ]);
 
     $body = @file_get_contents($url, false, $context);
@@ -130,7 +130,7 @@ function httpPost(string $url, array $fields, ?array &$cookieJar = null): array
                 'follow_location' => 0,
                 'content' => $payload,
             ],
-            'ssl' => ['verify_peer' => false, 'verify_peer_name' => false],
+            'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
         ]);
 
         $body = @file_get_contents($target, false, $context);

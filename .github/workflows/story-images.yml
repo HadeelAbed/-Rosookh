@@ -44,18 +44,16 @@ jobs:
           mkdir -p var/deploy
           {
             printf 'user = "%s:%s"\n' "$FTP_USER" "$FTP_PASS"
-            printf 'ftp-pasv\ndisable-epsv\nconnect-timeout = 30\n'
+            printf 'ssl-reqd\nftp-pasv\ndisable-epsv\nconnect-timeout = 30\n'
           } > var/deploy/curlrc
           chmod 600 var/deploy/curlrc
 
       - name: Surah covers first
-        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python scripts/story-image-daily.py --covers --limit 7
 
       - name: Scene images
-        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python scripts/story-image-daily.py --limit 10

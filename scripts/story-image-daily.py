@@ -66,6 +66,22 @@ def compress(names: list[str]) -> list[str]:
     return done
 
 
+def remote_size(name: str) -> int:
+    """حجم الملف على السيرفر، أو -1 إن لم يوجد."""
+    head = subprocess.run(
+        ["curl", "-sS", "--connect-timeout", "25", "-K", str(CURLRC),
+         "-I", f"{FTP_HOST}{FTP_DIR}/{name}"], capture_output=True, text=True)
+
+    for line in head.stdout.splitlines():
+        if line.lower().startswith("content-length:"):
+            try:
+                return int(line.split(":", 1)[1].strip())
+            except ValueError:
+                return -1
+
+    return -1
+
+
 def upload(names: list[str]) -> tuple[int, int]:
     if not CURLRC.exists():
         print("[x] لا يوجد ملف اعتماد FTP")
@@ -75,9 +91,16 @@ def upload(names: list[str]) -> tuple[int, int]:
     for name in names:
         local = IMAGES / name
         temp = f"zz-{name}.new"
+        size = local.stat().st_size
 
         # الاستضافة لا تستبدل ملفاً موجوداً، فنرفع باسم مؤقت ثم نحذف ونعيد التسمية
         for _ in range(3):
+            # تنظيف مؤقت قديم: *DELE لا يوقف curl إذا لم يوجد الملف
+            subprocess.run(
+                ["curl", "-sS", "--connect-timeout", "25", "-K", str(CURLRC),
+                 "-Q", f"*DELE {FTP_DIR}/{temp}",
+                 f"{FTP_HOST}/", "-o", os.devnull], capture_output=True)
+
             up = subprocess.run(
                 ["curl", "-sS", "--connect-timeout", "25", "-K", str(CURLRC),
                  "-T", str(local), f"{FTP_HOST}{FTP_DIR}/{temp}"], capture_output=True)
@@ -85,9 +108,16 @@ def upload(names: list[str]) -> tuple[int, int]:
                 time.sleep(3)
                 continue
 
+            # لا نمسح الملف الحي إلا بعد التأكد من وصول المؤقت كاملاً
+            got = remote_size(temp)
+            if got != size:
+                print("[x] حجم غير مطابق:", name, got, "≠", size, flush=True)
+                time.sleep(3)
+                continue
+
             move = subprocess.run(
                 ["curl", "-sS", "--connect-timeout", "25", "-K", str(CURLRC),
-                 "-Q", f"DELE {FTP_DIR}/{name}",
+                 "-Q", f"*DELE {FTP_DIR}/{name}",
                  "-Q", f"RNFR {FTP_DIR}/{temp}",
                  "-Q", f"RNTO {FTP_DIR}/{name}",
                  f"{FTP_HOST}/", "-o", os.devnull], capture_output=True)

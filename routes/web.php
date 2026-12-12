@@ -561,10 +561,13 @@ Route::middleware(['auth', 'verified', 'role:parent'])->prefix('parent')->name('
     Route::post('child/{child}/encourage', [ParentChildController::class, 'encourage'])
         ->name('child.encourage');
     Route::post('child/{child}/credentials', [ParentChildController::class, 'updateCredentials'])
+        ->middleware(['throttle:5,1', 'password.confirm'])
         ->name('child.credentials');
 
     Route::get('children', [ParentChildController::class, 'index'])->name('children.index');
-    Route::post('children', [ParentChildController::class, 'store'])->name('children.store');
+    Route::post('children', [ParentChildController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('children.store');
     Route::post('children/create', [ParentChildController::class, 'createChild'])->name('children.create');
     Route::post('children/{child}/approve', [ParentChildController::class, 'approve'])->name('children.approve');
     Route::post('children/{child}/reject', [ParentChildController::class, 'reject'])->name('children.reject');
